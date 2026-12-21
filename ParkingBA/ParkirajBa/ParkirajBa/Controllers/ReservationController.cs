@@ -124,7 +124,11 @@ namespace ParkirajBa.Controllers
 
             // fallback to Hourly if selected type has no pricing defined
             if (pricing == null && selectedType != PricingType.Hourly)
+            {
                 pricing = await _parkingRepository.GetActivePricingAsync(parkingObjectId, PricingType.Hourly);
+                selectedType = PricingType.Hourly;
+            }
+
 
             decimal cijena = 0;
             if (pricing != null)
