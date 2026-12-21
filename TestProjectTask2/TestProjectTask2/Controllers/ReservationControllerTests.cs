@@ -764,5 +764,32 @@ namespace ParkirajBa.Tests.Controllers
             Assert.AreEqual(6m, rez.UkupnaCijena);
             Assert.AreEqual(2, rez.Stavke.Count);
         }
+
+        [TestMethod]
+        [TestCategory("Tuning")]
+        [TestProperty("Autor", "Damir Muharem")]
+        [DataRow(PricingType.Daily, 14)]
+        [DataRow(PricingType.Monthly, 90)]
+        [DataRow(PricingType.Yearly, 365)]
+        [DataRow(PricingType.Hourly, 1)]
+        [DataRow((PricingType)99, 1)]
+        public void SveVerzijeIzracunajCijenu_VracajuIdenticanRezultat(PricingType tip, int dana)
+        {
+            var start = new DateTime(2027, 6, 7, 10, 0, 0);
+            var end = start.AddDays(dana);
+
+            var r0 = ReservationController.IzracunajCijenu(start, end, tip, 10m);
+            var r1 = ReservationController.IzracunajCijenu1(start, end, tip, 10m);
+            var r2 = ReservationController.IzracunajCijenu2(start, end, tip, 10m);
+            var r3 = ReservationController.IzracunajCijenu3(start, end, tip, 10m);
+
+            Assert.AreEqual(r0.UkupnaCijena, r1.UkupnaCijena);
+            Assert.AreEqual(r0.UkupnaCijena, r2.UkupnaCijena);
+            Assert.AreEqual(r0.UkupnaCijena, r3.UkupnaCijena);
+            CollectionAssert.AreEqual(r0.Stavke, r1.Stavke);
+            CollectionAssert.AreEqual(r0.Stavke, r2.Stavke);
+            CollectionAssert.AreEqual(r0.Stavke, r3.Stavke);
+        }
+
     }
 }
