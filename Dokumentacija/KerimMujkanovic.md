@@ -1,138 +1,116 @@
-# Izvještaj – Funkcionalnost 2: Povrat novca pri otkazivanju rezervacije
+# Izvještaj – Projektni zadatak II (Verifikacija i validacija softvera)
 
-## 1. Opis funkcionalnosti
+* **Ime i prezime studenta:** Kerim Mujkanović
+* **Broj indeksa:** 19848
+* **Tim / Grupa:** Grupa4-Tim3
+* **Analizirana metoda:** `BuildParkingStatsAsync (Controllers/ReportController.cs)` 
 
-U okviru Funkcionalnosti 2 implementirana je mogućnost povrata novca korisniku prilikom otkazivanja rezervacije. Funkcionalnost obuhvata izračunavanje iznosa povrata na osnovu pravila P1–P6, kao i komunikaciju sa payment gateway servisom prema pravilu P7.
 
-Cilj je bio omogućiti ispravan i siguran obračun povrata novca, uz poštivanje svih definisanih poslovnih pravila. Implementacija je rađena korištenjem TDD pristupa, odnosno kroz cikluse:
+> **Napomena za studente:** Popunjavajte isključivo polja označena u uglastim zagradama `[...]`. Držite se ograničenja broja rečenica - duži generički tekstovi se neće čitati niti bodovati. Svi dokazi (slike, logovi) moraju biti commitovani u repozitorij u folderu `/dodatak_izvjestaju/ime_studenta`.
 
-- **RED** – pisanje testa koji pada,
-- **GREEN** – implementacija minimalnog koda potrebnog da test prođe,
-- **REFACTOR** – poboljšanje koda bez promjene njegovog ponašanja.
+---
 
-Glavna grana za funkcionalnost bila je:
+## 0. Proširenje metode 240c38f
 
-` tdd-povrat-novca `
+Metoda za izračun statistike parkinga je proširena dopunom uslova za preskakanje karata, tako da se osim otkazanih sada izuzimaju i neplaćene karte. Ovim je ispravljen bug u obračunu prihoda te je osigurano da u ukupan broj karata, aktivne karte, zauzetost, ukupne i mjesečne prihode, kao i trend prihoda, ulaze isključivo važeće i plaćene karte. Time je logika obračuna prihoda usklađena sa Admin dashboardom, koji koristi ekvivalentan filter. Dodavanje novog uslova povećalo je ciklomatsku složenost metode.
 
-## 2. Podjela rada
+## 1. McCabe metrika i kontrolni graf 
 
-Rad na funkcionalnosti podijeljen je između dva člana tima kako bi se izbjegli konflikti tokom razvoja.
+**Početni Git commit hash (baseline):** `[unijeti hash, npr. a1b2c3d]`
 
-### Hamza
+### 1.1. Poređenje ručnog proračuna i IDE alata
 
-Hamza je radio na:
+| Metrika | Ručni proračun | Rezultat IDE alata (Code Metrics) | Napomena / Razlika |
+| :--- | :---: | :---: | :--- |
+| **Ciklomatska kompleksnost ($V(G)$)** | `[broj]` | `[broj]` | `[npr. Identično / Razlika zbog...]` |
+| **Broj linija koda (LOC)** | - | `[broj]` | - |
+| **Indeks održavanja (MI)** | - | `[broj]` | - |
+| **Dubina nasljeđivanja / Coupling** | - | `[broj]` | - |
 
-- implementaciji klase `RefundCalculator`,
-- pravilima P1–P6,
-- pisanju testova u klasi `RefundCalculatorTests.cs`,
-- provođenju RED, GREEN i REFACTOR ciklusa za svako pravilo.
+### 1.2. Kontrolni graf i IDE Code Metrics
+* **Rukom nacrtan kontrolni graf (CFG):** 
+  *(slika)*
+* **Screenshot IDE Code Metrics alata:**
+  *(slika)*
+* **Raspisane putanje u kontrolom grafu:** *(Iz nacrtanog kontrolnog grafa raspisati sve moguće putanje izvršenja koda na osnovu kojih će u nastavku biti kreirani testni slučajevi)*
 
-Njegova radna grana bila je:
+### 1.3. Diskusija kvaliteta koda
+ **Kratka analiza (maksimalno 3 rečenice):** `[Ovdje objasniti šta dobijene vrijednosti govore o održivosti i testabilnosti metode.]`
 
-`f2-hamza-kalkulator`
+---
 
-### Omer
+## 2. White-box testiranje
 
-Omer je radio na:
+ **Git commit hash sa implementiranim testovima:** `[unijeti hash]`
 
-- definisanju interfejsa `IPaymentGateway`,
-- implementaciji servisa `RefundService`,
-- pravilu P7,
-- pisanju testova u klasi `RefundServiceTests.cs`,
-- dopuni dokumentacije u fajlu `Dokumentacija/Task3_TDD.md`.
+### 2.1. Primijenjene tehnike i pokrivenost (Code Coverage)
 
-Njegova radna grana bila je:
+| Tehnika testiranja | Primjenjiva? (Da/Ne) | Obrazloženje (ako nije primjenjiva) |Naziv unit test metoda u kodu |
+| :--- | :---: | :--- | :---: |
+| **Statement coverage** | `[Da/Ne]` | `[npr. /]` |  
+| **Branch (Decision) coverage** | `[Da/Ne]` | `[npr. /]` |  |
+| **Condition coverage** | `[Da/Ne]` | `[npr. Nema složenih uslova ili primijenjeno]` | |
+| **MCDC coverage** | `[Da/Ne]` | `[npr. Nema složenih uslova ili primijenjeno]` | |
+| **Loop coverage** | `[Da/Ne]` | `[npr. Nema petlji]` | |
+| **Data flow coverage** | `[Da/Ne]` | `[npr. Nema složenih uslova ili primijenjeno]` | |
+| **Path coverage** | `[Da/Ne]` | `[npr. Beskonačan broj puteva zbog petlje]` |  |
 
-`f2-omer-servis`
+### 2.2. Dizajnirani testni slučajevi (Pregled)
 
-Obje grane su kreirane iz glavne grane `tdd-povrat-novca`.
+| ID testa | Naziv unit test metode u kodu | Ulazni parametri | Očekivani izlaz / ponašanje | Koju granu / putanju pokriva (čvorovi sa CFG-a) |
+| :--- | :--- | :--- | :--- | :--- |
+| **TC-01** | `NazivTesta_1` | `[ulaz]` | `[izlaz]` | `[npr. 1 -> 2 -> 4 -> 8]` |
+| **TC-02** | `NazivTesta_2` | `[ulaz]` | `[izlaz]` | `[npr. 1 -> 2 -> 3 -> 5 -> 8]` |
+| **TC-03** | `[...]` | `[...]` | `[...]` | `[...]` |
 
-## 3. Primijenjena TDD strategija
+### 2.3. Dokaz izvršavanja i pokrivenosti
+ **Screenshot Test Runner-a i Code Coverage alata:**
+  `(slika)`
 
-Za svako pravilo korišten je isti redoslijed rada. Prvo je napisan samo jedan test koji opisuje očekivano ponašanje sistema. Test je pokrenut i očekivano je pao, čime je potvrđeno da funkcionalnost još nije implementirana.
+---
 
-Nakon toga je napisan minimalni kod potreban da test prođe. Ponovnim pokretanjem testova provjereno je da novi test prolazi, kao i svi raniji testovi.
+## 3. Code Tuning (Optimizacija performansi)
 
-Na kraju je izvršena refaktorizacija koda. U ovoj fazi poboljšana je čitljivost koda, izdvojene su konstante i popravljena imena gdje je bilo potrebno. Nakon refaktorizacije ponovo su pokrenuti svi testovi kako bi se potvrdilo da ponašanje nije promijenjeno.
+ **Alat korišten za mjerenje:** `[npr. BenchmarkDotNet / Stopwatch (navesti broj iteracija)]`
 
-Za svako pravilo korištena su tri tipa commitova:
 
-1. **RED commit** – dodan test koji pada,
-2. **GREEN commit** – implementiran kod za prolazak testa,
-3. **REFACTOR commit** – uređivanje koda bez promjene funkcionalnosti.
+### 3.1. Pregled primijenjenih tehnika i rezultata mjerenja
 
-Na ovaj način sačuvana je kompletna historija razvoja funkcionalnosti.
+| Faza / Tehnika tuninga | Git Commit Hash | Opis izmjene (1 rečenica) | Vrijeme izvršavanja ($\mu s$ / $ms$) | Alocirana memorija (B / KB) | McCabe ($V(G)$) | Indeks održavanja (MI) |
+| :--- | :---: | :--- | :---: | :---: | :---: | :---: |
+| **0. Baseline (prije tuninga)** | `[hash]` | Početno stanje metode | `[vrijeme]` | `[memorija]` | `[broj]` | `[broj]` |
+| **1. [Naziv tehnike 1]** | `[hash]` | `[šta je urađeno]` | `[vrijeme]` | `[memorija]` | `[broj]` | `[broj]` |
+| **2. [Naziv tehnike 2]** | `[hash]` | `[šta je urađeno]` | `[vrijeme]` | `[memorija]` | `[broj]` | `[broj]` |
+| **3. [Naziv tehnike 3]** | `[hash]` | `[šta je urađeno]` | `[vrijeme]` | `[memorija]` | `[broj]` | `[broj]` |
 
-## 4. Implementacija RefundCalculator klase
+### 3.2. Diskusija (Performanse vs. Kvalitet koda)
+ **Git commit hash sa implementiranim promjenama:** `[unijeti hash]`
+ **Kratka analiza (maksimalno 4 rečenice):** `[Prokomentarisati utjecaj tuninga na brzinu/memoriju i objasniti zašto je došlo do promjene McCabe metrike i Indeksa održavanja.]`
 
-Klasa `RefundCalculator` zadužena je za izračunavanje iznosa novca koji korisniku treba biti vraćen nakon otkazivanja rezervacije.
+---
 
-U implementaciji su obuhvaćena pravila P1–P6. Svako pravilo je prvo opisano testom, a zatim implementirano u kodu. Testovi se nalaze u fajlu:
+## 4. Refaktoring
 
-`RefundCalculatorTests.cs`
+ **Finalni Git commit hash (nakon refaktoringa):** `[unijeti hash]`
 
-Testovi su imenovani prema dogovorenoj konvenciji:
+### 4.1. Pregled refaktoring koraka po checklisti
 
-`Metoda_Scenarij_OcekivaniRezultat`
+| Redni br. | Naziv refaktoring tehnike | Stavka iz checkliste (Predavanje 8-1) | Kratki opis promjene u kodu |
+| :---: | :--- | :--- | :--- |
+| **1.** | `[npr. Extract Method]` | `[npr. Stavka 4 - Preduga metoda]` | `[Izdvojen blok za validaciju u zasebnu metodu]` |
+| **2.** | `[npr. Replace Magic Number]` | `[npr. Stavka 12 - Magični brojevi]` | `[Uvedene konstante za koeficijente]` |
+| **3.** | `[...]` | `[...]` | `[...]` |
 
-Za pisanje testova korišten je AAA obrazac:
+### 4.2. Poređenje metrika (Poslije tuninga vs. Poslije refaktoringa)
 
-- **Arrange** – priprema podataka,
-- **Act** – poziv metode koja se testira,
-- **Assert** – provjera očekivanog rezultata.
+| Metrika (Code Metrics) | Poslije Code Tuninga (Faza 3) | Poslije Refaktoringa (Faza 4) | Promjena ($\Delta$) |
+| :--- | :---: | :---: | :---: |
+| **Ciklomatska kompleksnost ($V(G)$)** | `[broj]` | `[broj]` | `[npr. -4]` |
+| **Broj linija koda (LOC)** | `[broj]` | `[broj]` | `[npr. -12]` |
+| **Indeks održavanja (MI)** | `[broj]` | `[broj]` | `[npr. +15]` |
 
-Testovi ne sadrže dodatnu `if` ili `for` logiku, čime su ostali jednostavni i fokusirani na jednu funkcionalnost.
+ **Screenshot finalnog stanja Code Metrics alata:**
+  `(slika)`
 
-## 5. Implementacija RefundService klase
-
-Klasa `RefundService` predstavlja servisni sloj koji koristi `RefundCalculator` i komunicira sa payment gateway komponentom.
-
-Za potrebe odvajanja stvarnog payment sistema od poslovne logike uveden je interfejs:
-
-`IPaymentGateway`
-
-Na ovaj način payment gateway može biti zamijenjen testnom implementacijom ili mock objektom tokom testiranja. Time je omogućeno testiranje servisa bez stvarnog slanja zahtjeva prema eksternom sistemu.
-
-Omer je implementirao pravilo P7, koje se odnosi na pozivanje payment gateway servisa i obradu povrata novca. Testovi za ovu funkcionalnost nalaze se u fajlu:
-
-`RefundServiceTests.cs`
-
-Korištenjem interfejsa postignuto je lakše testiranje i manja zavisnost `RefundService` klase od konkretne implementacije payment sistema.
-
-## 6. Rezultati testiranja
-
-Nakon svakog RED, GREEN i REFACTOR koraka pokretani su testovi pomoću naredbe:
-
-```bash
-dotnet test
-```
-
-Tokom RED faze očekivano je padao novo napisani test, dok su raniji testovi prolazili. Tokom GREEN faze implementiran je kod kojim je novi test prolazio. U REFACTOR fazi provjereno je da nakon promjena svi testovi i dalje prolaze.
-
-Na kraju implementacije izvršena je kompletna provjera testova. Testovi za `RefundCalculator` i `RefundService` prolaze, čime je potvrđeno da implementacija zadovoljava definisana pravila P1–P7.
-
-## 7. Organizacija commitova i spajanje grana
-
-Svaki član je commitovao promjene sa svog GitHub naloga i na svojoj radnoj grani. Commitovi su organizovani prema TDD ciklusima, tako da se jasno vidi redoslijed:
-
-- test koji pada,
-- implementacija koja omogućava prolazak testa,
-- refaktorizacija koda.
-
-Nije korišten squash merge, jer bi se na taj način izgubila historija RED/GREEN/REFACTOR commitova. Pull Requestovi su spojeni opcijom **Create a merge commit**, čime je sačuvana kompletna historija razvoja.
-
-## 8. Zaključak
-
-Funkcionalnost povrata novca pri otkazivanju rezervacije implementirana je kroz saradnju Hamze i Omera. Posao je podijeljen na dva nezavisna dijela, čime je smanjena mogućnost konflikata u kodu.
-
-Korištenjem TDD pristupa svako poslovno pravilo je prvo definisano testom, a zatim implementirano. Na ovaj način je omogućeno kontinuirano provjeravanje ispravnosti koda i lakše otkrivanje grešaka.
-
-Implementirane su sljedeće komponente:
-
-- `RefundCalculator` za izračun povrata novca,
-- `IPaymentGateway` za apstrakciju payment sistema,
-- `RefundService` za izvršavanje povrata,
-- testovi za pravila P1–P7,
-- dokumentacija o procesu razvoja.
-
-Na kraju su svi testovi uspješno prošli, a historija razvoja je sačuvana kroz odvojene RED, GREEN i REFACTOR commitove.
+### 4.3. Zaključak o refaktoringu
+ **Kratka analiza (maksimalno 3 rečenice):** `[Kako je refaktoring utjecao na čitljivost i metrike?]`
