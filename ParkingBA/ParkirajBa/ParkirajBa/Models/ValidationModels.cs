@@ -102,7 +102,16 @@ namespace ParkirajBa.Models
         public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
         {
             string cleanCard = CardNumber.Replace(" ", "").Replace("-", "");
-            if (cleanCard.Length < 13 || cleanCard.Length > 19 || !PassesLuhnCheck(cleanCard))
+
+            int sum = 0; bool alternate = false;
+            for (int i = cleanCard.Length - 1; i >= 0; i--)
+            {
+                int nx = int.Parse(cleanCard[i].ToString());
+                if (alternate) { nx *= 2; if (nx > 9) nx -= 9; }
+                sum += nx; alternate = !alternate;
+            }
+
+            if (cleanCard.Length < 13 || cleanCard.Length > 19 || sum % 10 != 0)
             {
                 yield return new ValidationResult("Broj kreditne kartice nije validan.", new[] { nameof(CardNumber) });
             }
@@ -123,16 +132,6 @@ namespace ParkirajBa.Models
             yield break;
         }
 
-        private bool PassesLuhnCheck(string cardNumber)
-        {
-            int sum = 0; bool alternate = false;
-            for (int i = cardNumber.Length - 1; i >= 0; i--)
-            {
-                int nx = int.Parse(cardNumber[i].ToString());
-                if (alternate) { nx *= 2; if (nx > 9) nx -= 9; }
-                sum += nx; alternate = !alternate;
-            }
-            return sum % 10 == 0;
-        }
+        
     }
 }
