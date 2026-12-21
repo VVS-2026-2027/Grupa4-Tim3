@@ -368,5 +368,73 @@ namespace ParkirajBa.Controllers
             return (ukupno, stavke);
         }
 
+        [NonAction]
+        public static (decimal UkupnaCijena, List<StavkaCijene> Stavke) IzracunajCijenu1(
+    DateTime pocetak, DateTime kraj, PricingType tip, decimal jedinicnaCijena)
+        {
+            var stavke = new List<StavkaCijene>();
+            decimal ukupno = 0m;
+
+            if (kraj <= pocetak || jedinicnaCijena <= 0m)
+                return (ukupno, stavke);
+
+            if (tip == PricingType.Daily)
+            {
+                int dani = (int)Math.Ceiling((kraj - pocetak).TotalDays);
+                decimal vikendCijena = jedinicnaCijena * 0.8m; // izračunato jednom prije petlje
+
+                for (int i = 0; i < dani; i++)
+                {
+                    DateTime dan = pocetak.AddDays(i);
+                    decimal cijenaDana = jedinicnaCijena;
+                    string oznaka = "Dan";
+
+                    if (dan.DayOfWeek == DayOfWeek.Saturday || dan.DayOfWeek == DayOfWeek.Sunday)
+                    {
+                        cijenaDana = vikendCijena;
+                        oznaka = "Dan (vikend -20%)";
+                    }
+
+                    ukupno += cijenaDana;
+                    stavke.Add(new StavkaCijene(dan, oznaka, cijenaDana));
+                }
+            }
+            else if (tip == PricingType.Monthly)
+            {
+                int mjeseci = (kraj.Year - pocetak.Year) * 12 + kraj.Month - pocetak.Month;
+                if (mjeseci < 1)
+                    mjeseci = 1;
+
+                for (int i = 0; i < mjeseci; i++)
+                {
+                    ukupno += jedinicnaCijena;
+                    stavke.Add(new StavkaCijene(pocetak.AddMonths(i), "Mjesec", jedinicnaCijena));
+                }
+            }
+            else if (tip == PricingType.Yearly)
+            {
+                int godine = kraj.Year - pocetak.Year;
+                if (godine < 1)
+                    godine = 1;
+
+                for (int i = 0; i < godine; i++)
+                {
+                    ukupno += jedinicnaCijena;
+                    stavke.Add(new StavkaCijene(pocetak.AddYears(i), "Godina", jedinicnaCijena));
+                }
+            }
+            else
+            {
+                int sati = (int)Math.Ceiling((kraj - pocetak).TotalHours);
+                for (int i = 0; i < sati; i++)
+                {
+                    ukupno += jedinicnaCijena;
+                    stavke.Add(new StavkaCijene(pocetak.AddHours(i), "Sat", jedinicnaCijena));
+                }
+            }
+
+            return (ukupno, stavke);
+        }
+
     }
 }
