@@ -8,6 +8,8 @@ using ParkirajBa.Repositories;
 
 namespace ParkirajBa.Controllers
 {
+    public record StavkaCijene(DateTime Datum, string Oznaka, decimal Iznos);
+
     [Authorize]
     public class ReservationController : Controller
     {
@@ -127,18 +129,10 @@ namespace ParkirajBa.Controllers
             decimal cijena = 0;
             if (pricing != null)
             {
-                var trajanje = expiresAt.Value - startsAt.Value;
-                cijena = selectedType switch
-                {
-                    PricingType.Hourly => pricing.price * (decimal)Math.Ceiling(trajanje.TotalHours),
-                    PricingType.Daily => pricing.price * (decimal)Math.Ceiling(trajanje.TotalDays),
-                    PricingType.Monthly => pricing.price * (decimal)Math.Max(1,
-                        (expiresAt.Value.Year - startsAt.Value.Year) * 12 + expiresAt.Value.Month - startsAt.Value.Month),
-                    PricingType.Yearly => pricing.price * (decimal)Math.Max(1,
-                        expiresAt.Value.Year - startsAt.Value.Year),
-                    _ => pricing.price * (decimal)Math.Ceiling(trajanje.TotalHours)
-                };
+                var rezultat = IzracunajCijenu(startsAt.Value, expiresAt.Value, selectedType, pricing.price);
+                cijena = rezultat.UkupnaCijena;
             }
+
 
             var rezervacijaData = new
             {
@@ -303,5 +297,72 @@ namespace ParkirajBa.Controllers
             TempData["Success"] = "Rezervacija je uspješno otkazana.";
             return RedirectToAction("Rezervacije", "Home");
         }
+
+        [NonAction]
+        public static (decimal UkupnaCijena, List<StavkaCijene> Stavke) IzracunajCijenu(
+    DateTime pocetak, DateTime kraj, PricingType tip, decimal jedinicnaCijena)
+        {
+            var stavke = new List<StavkaCijene>();
+            decimal ukupno = 0m;
+
+            if (kraj <= pocetak || jedinicnaCijena <= 0m)
+                return (ukupno, stavke);
+
+            if (tip == PricingType.Daily)
+            {
+                int dani = (int)Math.Ceiling((kraj - pocetak).TotalDays);
+                for (int i = 0; i < dani; i++)
+                {
+                    DateTime dan = pocetak.AddDays(i);
+                    decimal cijenaDana = jedinicnaCijena;
+                    string oznaka = "Dan";
+
+                    if (dan.DayOfWeek == DayOfWeek.Saturday || dan.DayOfWeek == DayOfWeek.Sunday)
+                    {
+                        cijenaDana = jedinicnaCijena * 0.8m;
+                        oznaka = "Dan (vikend -20%)";
+                    }
+
+                    ukupno += cijenaDana;
+                    stavke.Add(new StavkaCijene(dan, oznaka, cijenaDana));
+                }
+            }
+            else if (tip == PricingType.Monthly)
+            {
+                int mjeseci = (kraj.Year - pocetak.Year) * 12 + kraj.Month - pocetak.Month;
+                if (mjeseci < 1)
+                    mjeseci = 1;
+
+                for (int i = 0; i < mjeseci; i++)
+                {
+                    ukupno += jedinicnaCijena;
+                    stavke.Add(new StavkaCijene(pocetak.AddMonths(i), "Mjesec", jedinicnaCijena));
+                }
+            }
+            else if (tip == PricingType.Yearly)
+            {
+                int godine = kraj.Year - pocetak.Year;
+                if (godine < 1)
+                    godine = 1;
+
+                for (int i = 0; i < godine; i++)
+                {
+                    ukupno += jedinicnaCijena;
+                    stavke.Add(new StavkaCijene(pocetak.AddYears(i), "Godina", jedinicnaCijena));
+                }
+            }
+            else
+            {
+                int sati = (int)Math.Ceiling((kraj - pocetak).TotalHours);
+                for (int i = 0; i < sati; i++)
+                {
+                    ukupno += jedinicnaCijena;
+                    stavke.Add(new StavkaCijene(pocetak.AddHours(i), "Sat", jedinicnaCijena));
+                }
+            }
+
+            return (ukupno, stavke);
+        }
+
     }
 }
