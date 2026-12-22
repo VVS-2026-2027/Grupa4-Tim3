@@ -18,6 +18,16 @@ namespace ParkirajBa.Controllers
         private readonly IParkingRepository _parkingRepository;
         private readonly IEmailSender _emailSender;
 
+        private const decimal VikendFaktor = 0.8m;
+        private const int MjeseciUGodini = 12;
+        private const int MinimalniBrojPerioda = 1;
+        private const string OznakaSat = "Sat";
+        private const string OznakaDan = "Dan";
+        private const string OznakaVikend = "Dan (vikend -20%)";
+        private const string OznakaMjesec = "Mjesec";
+        private const string OznakaGodina = "Godina";
+
+
         public ReservationController(
             ApplicationDbContext database,
             UserManager<ApplicationUser> userManager,
@@ -304,69 +314,78 @@ namespace ParkirajBa.Controllers
 
         [NonAction]
         public static (decimal UkupnaCijena, List<StavkaCijene> Stavke) IzracunajCijenu(
-    DateTime pocetak, DateTime kraj, PricingType tip, decimal jedinicnaCijena)
+            DateTime pocetak, DateTime kraj, PricingType tip, decimal jedinicnaCijena)
         {
-            var stavke = new List<StavkaCijene>();
+            if (kraj <= pocetak || jedinicnaCijena <= 0m)
+                return (0m, new List<StavkaCijene>(0));
+
+            return tip switch
+            {
+                PricingType.Daily => IzracunajDnevneStavke(pocetak, kraj, jedinicnaCijena),
+                PricingType.Monthly => IzracunajUniformneStavke(
+                    pocetak,
+                    Math.Max(MinimalniBrojPerioda, (kraj.Year - pocetak.Year) * MjeseciUGodini + kraj.Month - pocetak.Month),
+                    jedinicnaCijena,
+                    OznakaMjesec,
+                    static (d, i) => d.AddMonths(i)),
+                PricingType.Yearly => IzracunajUniformneStavke(
+                    pocetak,
+                    Math.Max(MinimalniBrojPerioda, kraj.Year - pocetak.Year),
+                    jedinicnaCijena,
+                    OznakaGodina,
+                    static (d, i) => d.AddYears(i)),
+                _ => IzracunajUniformneStavke(
+                    pocetak,
+                    (int)Math.Ceiling((kraj - pocetak).TotalHours),
+                    jedinicnaCijena,
+                    OznakaSat,
+                    static (d, i) => d.AddHours(i))
+            };
+        }
+
+        private static (decimal UkupnaCijena, List<StavkaCijene> Stavke) IzracunajDnevneStavke(
+            DateTime pocetak, DateTime kraj, decimal jedinicnaCijena)
+        {
+            int dani = (int)Math.Ceiling((kraj - pocetak).TotalDays);
+            var stavke = new List<StavkaCijene>(dani);
+            decimal vikendCijena = jedinicnaCijena * VikendFaktor;
             decimal ukupno = 0m;
 
-            if (kraj <= pocetak || jedinicnaCijena <= 0m)
-                return (ukupno, stavke);
-
-            if (tip == PricingType.Daily)
+            for (int i = 0; i < dani; i++)
             {
-                int dani = (int)Math.Ceiling((kraj - pocetak).TotalDays);
-                for (int i = 0; i < dani; i++)
-                {
-                    DateTime dan = pocetak.AddDays(i);
-                    decimal cijenaDana = jedinicnaCijena;
-                    string oznaka = "Dan";
+                DateTime dan = pocetak.AddDays(i);
+                DayOfWeek danUSedmici = dan.DayOfWeek;
+                bool vikend = JeVikend(danUSedmici);
+                decimal cijenaDana = vikend ? vikendCijena : jedinicnaCijena;
+                string oznaka = vikend ? OznakaVikend : OznakaDan;
 
-                    if (dan.DayOfWeek == DayOfWeek.Saturday || dan.DayOfWeek == DayOfWeek.Sunday)
-                    {
-                        cijenaDana = jedinicnaCijena * 0.8m;
-                        oznaka = "Dan (vikend -20%)";
-                    }
-
-                    ukupno += cijenaDana;
-                    stavke.Add(new StavkaCijene(dan, oznaka, cijenaDana));
-                }
-            }
-            else if (tip == PricingType.Monthly)
-            {
-                int mjeseci = (kraj.Year - pocetak.Year) * 12 + kraj.Month - pocetak.Month;
-                if (mjeseci < 1)
-                    mjeseci = 1;
-
-                for (int i = 0; i < mjeseci; i++)
-                {
-                    ukupno += jedinicnaCijena;
-                    stavke.Add(new StavkaCijene(pocetak.AddMonths(i), "Mjesec", jedinicnaCijena));
-                }
-            }
-            else if (tip == PricingType.Yearly)
-            {
-                int godine = kraj.Year - pocetak.Year;
-                if (godine < 1)
-                    godine = 1;
-
-                for (int i = 0; i < godine; i++)
-                {
-                    ukupno += jedinicnaCijena;
-                    stavke.Add(new StavkaCijene(pocetak.AddYears(i), "Godina", jedinicnaCijena));
-                }
-            }
-            else
-            {
-                int sati = (int)Math.Ceiling((kraj - pocetak).TotalHours);
-                for (int i = 0; i < sati; i++)
-                {
-                    ukupno += jedinicnaCijena;
-                    stavke.Add(new StavkaCijene(pocetak.AddHours(i), "Sat", jedinicnaCijena));
-                }
+                ukupno += cijenaDana;
+                stavke.Add(new StavkaCijene(dan, oznaka, cijenaDana));
             }
 
             return (ukupno, stavke);
         }
+
+        private static (decimal UkupnaCijena, List<StavkaCijene> Stavke) IzracunajUniformneStavke(
+            DateTime pocetak,
+            int brojPerioda,
+            decimal jedinicnaCijena,
+            string oznaka,
+            Func<DateTime, int, DateTime> pomjeriDatum)
+        {
+            var stavke = new List<StavkaCijene>(brojPerioda);
+            decimal ukupno = jedinicnaCijena * brojPerioda;
+
+            for (int i = 0; i < brojPerioda; i++)
+            {
+                stavke.Add(new StavkaCijene(pomjeriDatum(pocetak, i), oznaka, jedinicnaCijena));
+            }
+
+            return (ukupno, stavke);
+        }
+
+        private static bool JeVikend(DayOfWeek dan) =>
+            dan == DayOfWeek.Saturday || dan == DayOfWeek.Sunday;
 
         [NonAction]
         public static (decimal UkupnaCijena, List<StavkaCijene> Stavke) IzracunajCijenu1(
