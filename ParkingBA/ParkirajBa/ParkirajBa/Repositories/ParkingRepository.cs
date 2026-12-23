@@ -99,6 +99,76 @@ namespace ParkirajBa.Repositories
 
             return await query.ToListAsync();
         }
+
+        public List<ParkingObject> RangirajParkinge(
+            List<ParkingObject> parkingi,
+            List<Pricing> cijene,
+            decimal maksimalnaCijena)
+        {
+            var parkingiSaBodovima = new List<(ParkingObject Parking, decimal Bodovi)>();
+
+            foreach (var parking in parkingi)
+            {
+                decimal bodovi = 0;
+                decimal najnizaCijena = 0;
+                bool imaCijenu = false;
+
+                foreach (var cijena in cijene)
+                {
+                    if (cijena.ParkingObjectID == parking.ID &&
+                        (!imaCijenu || cijena.price < najnizaCijena))
+                    {
+                        najnizaCijena = cijena.price;
+                        imaCijenu = true;
+                    }
+                }
+
+                if (maksimalnaCijena > 0 && imaCijenu && najnizaCijena < maksimalnaCijena)
+                {
+                    bodovi += (maksimalnaCijena - najnizaCijena) / maksimalnaCijena * 50;
+                }
+
+                if (parking.totalSpots.HasValue && parking.totalSpots.Value > 0)
+                {
+                    var slobodnaMjesta = parking.availableSpots;
+
+                    if (slobodnaMjesta < 0)
+                    {
+                        slobodnaMjesta = 0;
+                    }
+
+                    if (slobodnaMjesta > parking.totalSpots.Value)
+                    {
+                        slobodnaMjesta = parking.totalSpots.Value;
+                    }
+
+                    bodovi += (decimal)slobodnaMjesta / parking.totalSpots.Value * 35;
+                }
+
+                if (parking.hasEVCharger ?? false)
+                {
+                    bodovi += 5;
+                }
+
+                if (parking.hasCameras ?? false)
+                {
+                    bodovi += 5;
+                }
+
+                if (parking.isDisabledAccessible ?? false)
+                {
+                    bodovi += 5;
+                }
+
+                parkingiSaBodovima.Add((parking, bodovi));
+            }
+
+            return parkingiSaBodovima
+                .OrderByDescending(x => x.Bodovi)
+                .ThenBy(x => x.Parking.ID)
+                .Select(x => x.Parking)
+                .ToList();
+        }
         //----
 
         public async Task<bool> ApproveParkingAsync(int id)
