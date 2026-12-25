@@ -169,6 +169,110 @@ namespace ParkirajBa.Repositories
                 .Select(x => x.Parking)
                 .ToList();
         }
+
+        // RangirajParkinge1: najniže cijene se izračunavaju jednim prolazom kroz listu cijena.
+        public List<ParkingObject> RangirajParkinge1(List<ParkingObject> parkingi, List<Pricing> cijene, decimal maksimalnaCijena)
+        {
+            var najnizeCijene = new Dictionary<int, decimal>();
+            foreach (var cijena in cijene)
+            {
+                if (!najnizeCijene.TryGetValue(cijena.ParkingObjectID, out var najnizaCijena) || cijena.price < najnizaCijena)
+                {
+                    najnizeCijene[cijena.ParkingObjectID] = cijena.price;
+                }
+            }
+
+            var parkingiSaBodovima = new List<(ParkingObject Parking, decimal Bodovi)>();
+            foreach (var parking in parkingi)
+            {
+                decimal bodovi = 0;
+                if (maksimalnaCijena > 0 && najnizeCijene.TryGetValue(parking.ID, out var najnizaCijena) && najnizaCijena < maksimalnaCijena)
+                    bodovi += (maksimalnaCijena - najnizaCijena) / maksimalnaCijena * 50;
+                if (parking.totalSpots.HasValue && parking.totalSpots.Value > 0)
+                {
+                    var slobodnaMjesta = parking.availableSpots;
+                    if (slobodnaMjesta < 0) slobodnaMjesta = 0;
+                    if (slobodnaMjesta > parking.totalSpots.Value) slobodnaMjesta = parking.totalSpots.Value;
+                    bodovi += (decimal)slobodnaMjesta / parking.totalSpots.Value * 35;
+                }
+                if (parking.hasEVCharger ?? false) bodovi += 5;
+                if (parking.hasCameras ?? false) bodovi += 5;
+                if (parking.isDisabledAccessible ?? false) bodovi += 5;
+                parkingiSaBodovima.Add((parking, bodovi));
+            }
+
+            return parkingiSaBodovima.OrderByDescending(x => x.Bodovi).ThenBy(x => x.Parking.ID).Select(x => x.Parking).ToList();
+        }
+
+        // RangirajParkinge2: rječnik najnižih cijena i lista bodova imaju unaprijed poznat kapacitet.
+        public List<ParkingObject> RangirajParkinge2(List<ParkingObject> parkingi, List<Pricing> cijene, decimal maksimalnaCijena)
+        {
+            var najnizeCijene = new Dictionary<int, decimal>(cijene.Count);
+            foreach (var cijena in cijene)
+            {
+                if (!najnizeCijene.TryGetValue(cijena.ParkingObjectID, out var najnizaCijena) || cijena.price < najnizaCijena)
+                    najnizeCijene[cijena.ParkingObjectID] = cijena.price;
+            }
+            var parkingiSaBodovima = new List<(ParkingObject Parking, decimal Bodovi)>(parkingi.Count);
+            foreach (var parking in parkingi)
+            {
+                decimal bodovi = 0;
+                if (maksimalnaCijena > 0 && najnizeCijene.TryGetValue(parking.ID, out var najnizaCijena) && najnizaCijena < maksimalnaCijena)
+                    bodovi += (maksimalnaCijena - najnizaCijena) / maksimalnaCijena * 50;
+                if (parking.totalSpots.HasValue && parking.totalSpots.Value > 0)
+                {
+                    var slobodnaMjesta = parking.availableSpots;
+                    if (slobodnaMjesta < 0) slobodnaMjesta = 0;
+                    if (slobodnaMjesta > parking.totalSpots.Value) slobodnaMjesta = parking.totalSpots.Value;
+                    bodovi += (decimal)slobodnaMjesta / parking.totalSpots.Value * 35;
+                }
+                if (parking.hasEVCharger ?? false) bodovi += 5;
+                if (parking.hasCameras ?? false) bodovi += 5;
+                if (parking.isDisabledAccessible ?? false) bodovi += 5;
+                parkingiSaBodovima.Add((parking, bodovi));
+            }
+
+            return parkingiSaBodovima.OrderByDescending(x => x.Bodovi).ThenBy(x => x.Parking.ID).Select(x => x.Parking).ToList();
+        }
+
+        // RangirajParkinge3: koristi Sort nad postojećom listom uz bodove i ID kao kriterije.
+        public List<ParkingObject> RangirajParkinge3(List<ParkingObject> parkingi, List<Pricing> cijene, decimal maksimalnaCijena)
+        {
+            var najnizeCijene = new Dictionary<int, decimal>(cijene.Count);
+            foreach (var cijena in cijene)
+            {
+                if (!najnizeCijene.TryGetValue(cijena.ParkingObjectID, out var najnizaCijena) || cijena.price < najnizaCijena)
+                    najnizeCijene[cijena.ParkingObjectID] = cijena.price;
+            }
+            var parkingiSaBodovima = new List<(ParkingObject Parking, decimal Bodovi)>(parkingi.Count);
+            foreach (var parking in parkingi)
+            {
+                decimal bodovi = 0;
+                if (maksimalnaCijena > 0 && najnizeCijene.TryGetValue(parking.ID, out var najnizaCijena) && najnizaCijena < maksimalnaCijena)
+                    bodovi += (maksimalnaCijena - najnizaCijena) / maksimalnaCijena * 50;
+                if (parking.totalSpots.HasValue && parking.totalSpots.Value > 0)
+                {
+                    var slobodnaMjesta = parking.availableSpots;
+                    if (slobodnaMjesta < 0) slobodnaMjesta = 0;
+                    if (slobodnaMjesta > parking.totalSpots.Value) slobodnaMjesta = parking.totalSpots.Value;
+                    bodovi += (decimal)slobodnaMjesta / parking.totalSpots.Value * 35;
+                }
+                if (parking.hasEVCharger ?? false) bodovi += 5;
+                if (parking.hasCameras ?? false) bodovi += 5;
+                if (parking.isDisabledAccessible ?? false) bodovi += 5;
+                parkingiSaBodovima.Add((parking, bodovi));
+            }
+            parkingiSaBodovima.Sort((lijevi, desni) =>
+            {
+                var poredakBodova = desni.Bodovi.CompareTo(lijevi.Bodovi);
+                return poredakBodova != 0 ? poredakBodova : lijevi.Parking.ID.CompareTo(desni.Parking.ID);
+            });
+            var rezultat = new List<ParkingObject>(parkingiSaBodovima.Count);
+            foreach (var parkingSaBodovima in parkingiSaBodovima)
+                rezultat.Add(parkingSaBodovima.Parking);
+            return rezultat;
+        }
+
         //----
 
         public async Task<bool> ApproveParkingAsync(int id)
