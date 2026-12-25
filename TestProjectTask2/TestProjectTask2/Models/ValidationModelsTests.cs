@@ -194,7 +194,7 @@ namespace ParkirajBa.Tests.Models
 
         // ===== White box testovi za CardPaymentViewModel.Validate =====
 
-        // White box metoda: obuhvat petlji
+        // White box metoda: obuhvat petlje
         // Slučaj: petlja se ne izvrši nijednom (n = 0, prazan broj kartice)
         [TestMethod]
         [Priority(1)]
@@ -211,7 +211,7 @@ namespace ParkirajBa.Tests.Models
             Assert.AreEqual(nameof(model.CardNumber), errors.Single().MemberNames.Single());
         }
 
-        // White box metoda: obuhvat petlji
+        // White box metoda: obuhvat petlje
         // Slučaj: petlja se izvrši tačno jednom (jedna cifra)
         [TestMethod]
         [Priority(1)]
@@ -228,7 +228,7 @@ namespace ParkirajBa.Tests.Models
             Assert.AreEqual(nameof(model.CardNumber), errors.Single().MemberNames.Single());
         }
 
-        // White box metoda: obuhvat petlji
+        // White box metoda: obuhvat petlje
         // Slučaj: petlja se izvrši tačno dvaput (broj "18" ima Luhn sumu 10, ali je prekratak)
         [TestMethod]
         [Priority(1)]
@@ -245,7 +245,7 @@ namespace ParkirajBa.Tests.Models
             Assert.AreEqual(nameof(model.CardNumber), errors.Single().MemberNames.Single());
         }
 
-        // White box metoda: obuhvat petlji
+        // White box metoda: obuhvat petlje
         // Slučaj: petlja se izvrši m puta, m < n (16 cifara)
         [TestMethod]
         [Priority(1)]
@@ -262,9 +262,8 @@ namespace ParkirajBa.Tests.Models
             Assert.AreEqual(0, errors.Count);
         }
 
-        // White box metoda: obuhvat petlji
-        // Slučaj: granične vrijednosti za n = 19 (najveća dozvoljena dužina): n-1 = 18, n = 19, n+1 = 20.
-        // Svi brojevi imaju ispravnu Luhn sumu (vodeće nule je ne mijenjaju), pa dužina odlučuje.
+        // White box metoda: obuhvat petlje
+        // Slučaj: granične vrijednosti za dužinu 19 (n-1 = 18, n = 19, n+1 = 20) uz Luhn provjeru
         [TestMethod]
         [Priority(1)]
         [Timeout(2000)]
@@ -305,7 +304,7 @@ namespace ParkirajBa.Tests.Models
         [TestMethod]
         [Priority(1)]
         [Timeout(2000)]
-        public void CardPaymentViewModel_DatumBezKosePrecrte_PreskaceProvjeruIsteka()
+        public void CardPaymentViewModel_DatumBezKoseCrte_PreskaceProvjeruIsteka()
         {
             // Arrange
             var model = NapraviPlacanje("4111111111111111", "1229");
@@ -335,7 +334,7 @@ namespace ParkirajBa.Tests.Models
         }
 
         // White box metoda: obuhvat iskaza/linija
-        // Slučaj: izvrši se iskaz Replace("-", "") jer broj sadrži crtice, broj je ispravan
+        // Slučaj: normalizacija broja kartice uklanja crtice i razmake (Replace) nad ispravnim brojem
         [TestMethod]
         [Priority(2)]
         [Timeout(2000)]
@@ -352,11 +351,7 @@ namespace ParkirajBa.Tests.Models
         }
 
         // White box metoda: obuhvat uslova
-        // Slučaj: svaki pojedinačni uslov (Length < 13, Length > 19, sum % 10 != 0) bude true i false
-        // White box metoda: MCDC
-        // Slučaj: osnovni red (F,F,F) bez greške, pa se mijenja samo jedan uslov i mijenja se ishod cijele odluke:
-        // (T,F,F) 12 cifara s ispravnom sumom, (F,T,F) 20 cifara s ispravnom sumom, (F,F,T) 16 cifara s lošom sumom.
-        // Dodatni red: 13 cifara (donja granica dužine) bez greške
+        // Slučaj: pojedinačni uslovi (Length < 13, Length > 19, sum % 10 != 0) imaju true i false ishode
         [TestMethod]
         [Priority(1)]
         [Timeout(2000)]
@@ -365,7 +360,28 @@ namespace ParkirajBa.Tests.Models
         [DataRow("111111111113", true)]
         [DataRow("00004111111111111111", true)]
         [DataRow("4111111111111112", true)]
-        public void CardPaymentViewModel_UsloviZaBroj_MCDC_SvakiUslovSamostalnoMijenjaIshod(string broj, bool ocekivanaGreska)
+        public void CardPaymentViewModel_UsloviZaBroj_SvakiUslovImaTrueIFalse(string broj, bool ocekivanaGreska)
+        {
+            // Arrange
+            var model = NapraviPlacanje(broj, BuduciDatum());
+
+            // Act
+            var errors = model.Validate(new ValidationContext(model)).ToList();
+
+            // Assert
+            Assert.AreEqual(ocekivanaGreska, errors.Any(error => error.MemberNames.Contains(nameof(model.CardNumber))));
+        }
+
+        // White box metoda: MCDC
+        // Slučaj: baza (F,F,F) i samostalna promjena uslova (T,F,F), (F,T,F), (F,F,T) mijenjaju ishod odluke
+        [TestMethod]
+        [Priority(1)]
+        [Timeout(2000)]
+        [DataRow("4111111111111111", false)]
+        [DataRow("111111111113", true)]
+        [DataRow("00004111111111111111", true)]
+        [DataRow("4111111111111112", true)]
+        public void CardPaymentViewModel_MCDC_SvakiUslovSamostalnoMijenjaIshod(string broj, bool ocekivanaGreska)
         {
             // Arrange
             var model = NapraviPlacanje(broj, BuduciDatum());
