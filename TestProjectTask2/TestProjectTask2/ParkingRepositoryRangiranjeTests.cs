@@ -267,6 +267,74 @@ public sealed class ParkingRepositoryRangiranjeTests
         Assert.AreEqual(24, rezultat[0].ID);
     }
 
+    // White box metoda: obuhvat puteva
+    // Slučaj: sve četiri implementacije rangiraju isti skup parkinga sa više cijena i jednakim bodovima
+    [TestMethod]
+    public void RangirajParkinge_CodeTuning_RangiranjeJeIdenticnoBaselineu()
+    {
+        var parkingi = new List<ParkingObject>
+        {
+            Parking(31, "Prvi", 100, 50, hasEVCharger: true),
+            Parking(12, "Drugi", 100, 50, hasCameras: true),
+            Parking(27, "Treći", 100, 100),
+            Parking(44, "Četvrti", null, -1, isDisabledAccessible: true)
+        };
+        var cijene = new List<Pricing>
+        {
+            Price(31, 8),
+            Price(31, 4),
+            Price(12, 6),
+            Price(27, 10)
+        };
+
+        var baseline = Rangiraj(parkingi, cijene, 10).Select(p => p.ID).ToArray();
+        var prvaOptimizacija = _repository.RangirajParkinge1(parkingi, cijene, 10)
+            .Select(p => p.ID).ToArray();
+        var drugaOptimizacija = _repository.RangirajParkinge2(parkingi, cijene, 10)
+            .Select(p => p.ID).ToArray();
+        var trecaOptimizacija = _repository.RangirajParkinge3(parkingi, cijene, 10)
+            .Select(p => p.ID).ToArray();
+        var refaktorisanaVerzija = _repository.RangirajParkingeRefactored(parkingi, cijene, 10)
+            .Select(p => p.ID).ToArray();
+
+        CollectionAssert.AreEqual(baseline, prvaOptimizacija);
+        CollectionAssert.AreEqual(baseline, drugaOptimizacija);
+        CollectionAssert.AreEqual(baseline, trecaOptimizacija);
+        CollectionAssert.AreEqual(baseline, refaktorisanaVerzija);
+    }
+
+    // White box metoda: obuhvat petlji
+    // Slučaj: prazni ulazi daju isti prazan rezultat u baselineu i svim optimizacijama
+    [TestMethod]
+    public void RangirajParkinge_CodeTuning_PrazniUlaziDajuIstiRezultat()
+    {
+        var parkingi = new List<ParkingObject>();
+        var cijene = new List<Pricing>();
+
+        var baseline = Rangiraj(parkingi, cijene, 10).Select(p => p.ID).ToArray();
+        var prvaOptimizacija = _repository.RangirajParkinge1(parkingi, cijene, 10)
+            .Select(p => p.ID).ToArray();
+        var drugaOptimizacija = _repository.RangirajParkinge2(parkingi, cijene, 10)
+            .Select(p => p.ID).ToArray();
+        var trecaOptimizacija = _repository.RangirajParkinge3(parkingi, cijene, 10)
+            .Select(p => p.ID).ToArray();
+        var refaktorisanaVerzija = _repository.RangirajParkingeRefactored(parkingi, cijene, 10)
+            .Select(p => p.ID).ToArray();
+
+        CollectionAssert.AreEqual(baseline, prvaOptimizacija);
+        CollectionAssert.AreEqual(baseline, drugaOptimizacija);
+        CollectionAssert.AreEqual(baseline, trecaOptimizacija);
+        CollectionAssert.AreEqual(baseline, refaktorisanaVerzija);
+    }
+
+    [TestMethod]
+    public void RangirajParkingeRefactored_NullListaParkinga_VracaPraznuListu()
+    {
+        var rezultat = _repository.RangirajParkingeRefactored(null, [], 10);
+
+        Assert.AreEqual(0, rezultat.Count);
+    }
+
     private List<ParkingObject> Rangiraj(
         List<ParkingObject> parkingi,
         List<Pricing> cijene,
