@@ -25,14 +25,14 @@ Metoda za izračun statistike parkinga je proširena dopunom uslova za preskakan
 | **Ciklomatska kompleksnost ($V(G)$)** | `14` | `14` | `Identično. Ručno: 13 odluka + 1 = 14 (E − N + 2 = 36 − 24 + 2 = 14), a alat broji svaki && i ||, petlje, if i ternarni operator na isti način.` |
 | **Broj linija koda (LOC)** | - | `55 (source), 20 (executable)` | - |
 | **Indeks održavanja (MI)** | - | `48` | - |
-| **Dubina nasljeđivanja / Coupling** | - | `Depth of Inheritance: 3; Class Coupling: 49` | - |
+| **Dubina nasljeđivanja / Coupling** | - | `Depth of Inheritance: 3; Class Coupling: 13` | - |
 
 ### 1.2. Kontrolni graf i IDE Code Metrics
 * **Rukom nacrtan kontrolni graf (CFG):** 
 
   ![CFG](dodatak_izvjestaju/ime_studenta/cfg.jpg)
 
-  Graf ima 24 čvora i 36 grana, pa je V(G) = 36 − 24 + 2 = 14. Svaki atomski uslov (`&&`, `||`) predstavljen je zasebnim čvorom, a `continue` je grana nazad na čvor N4.
+  Graf ima 24 čvora i 36 grana, pa je V(G) = 36 − 24 + 2 = 14. Svaki uslov (`&&`, `||`) predstavljen je zasebnim čvorom, a `continue` je grana nazad na čvor N4.
 
   
 
@@ -60,37 +60,51 @@ Metoda za izračun statistike parkinga je proširena dopunom uslova za preskakan
  **Kratka analiza (maksimalno 3 rečenice):** CC od 14 je iznad uobičajene granice od 10, jer metoda u jednom prolazu učitava karte, filtrira ih, računa sume i trend te gradi model, a uslovi su ugniježđeni u dvije petlje. MI od 48 je u zelenoj zoni (iznad 20), ali ne visoko, pa je metoda još održiva, a Class Coupling od 13 pokazuje veliku zavisnost od drugih tipova. Metoda je testabilna jer ima samo jednu vanjsku zavisnost (`IParkingRepository`) koja se mocka, ali visok CC znači da je za pokrivenost svih grana potreban velik broj testova.
 
 ---
-
 ## 2. White-box testiranje
 
- **Git commit hash sa implementiranim testovima:** `[unijeti hash]`
+ **Git commit hash sa implementiranim testovima:** `2e4a055`
 
 ### 2.1. Primijenjene tehnike i pokrivenost (Code Coverage)
 
-| Tehnika testiranja | Primjenjiva? (Da/Ne) | Obrazloženje (ako nije primjenjiva) |Naziv unit test metoda u kodu |
-| :--- | :---: | :--- | :---: |
-| **Statement coverage** | `[Da/Ne]` | `[npr. /]` |  
-| **Branch (Decision) coverage** | `[Da/Ne]` | `[npr. /]` |  |
-| **Condition coverage** | `[Da/Ne]` | `[npr. Nema složenih uslova ili primijenjeno]` | |
-| **MCDC coverage** | `[Da/Ne]` | `[npr. Nema složenih uslova ili primijenjeno]` | |
-| **Loop coverage** | `[Da/Ne]` | `[npr. Nema petlji]` | |
-| **Data flow coverage** | `[Da/Ne]` | `[npr. Nema složenih uslova ili primijenjeno]` | |
-| **Path coverage** | `[Da/Ne]` | `[npr. Beskonačan broj puteva zbog petlje]` |  |
+| Tehnika testiranja | Primjenjiva? (Da/Ne) | Obrazloženje (ako nije primjenjiva) | Naziv unit test metoda u kodu |
+| :--- | :---: | :--- | :--- |
+| **Statement coverage** | Da | / | `BuildParkingStats_NemaParkinga_VracaPrazanRezultat`, `BuildParkingStats_ViseKarataSaMjesavinom_ZbrajaSamoVazece`, `BuildParkingStats_PrihodRaste_TrendPedesetPosto` |
+| **Branch (Decision) coverage** | Da | / | `BuildParkingStats_ParkingBezKarataSaMjestima_PopunjenostNula`, `BuildParkingStats_ParkingBezKarataIBezMjesta_PopunjenostNula`, `BuildParkingStats_OtkazanaKarta_JePreskocena`, `BuildParkingStats_KartaBezIstekaOvajMjesec_AktivnaBezTrenda`, `BuildParkingStats_PrihodRaste_TrendPedesetPosto`, `BuildParkingStats_VecaPopunjenostOdSto_OgranicenaNaSto` |
+| **Condition coverage** | Da | / | `BuildParkingStats_OtkazanaKarta_JePreskocena`, `BuildParkingStats_NeplacenaKarta_JePreskocena`, `BuildParkingStats_KartaUBuducnosti_NijeAktivnaINijeUMjesecnomPrihodu`, `BuildParkingStats_KartaSaIstekomUBuducnosti_JeAktivna`, `BuildParkingStats_IstekaKarta_NijeAktivnaAliUlaziUPrihod`, `BuildParkingStats_IstiMjesecProslaGodina_NijeUMjesecnomPrihodu`, `BuildParkingStats_ProsliMjesecProslaGodina_NijeUPrihoduProslogMjeseca`, `BuildParkingStats_DrugiMjesecIstaGodina_UlaziSamoUUkupniPrihod` |
+| **MCDC coverage** | Da | / | Uslov `IsCancelled \|\| !IsPaid`: `BuildParkingStats_OtkazanaKarta_JePreskocena`, `BuildParkingStats_NeplacenaKarta_JePreskocena`, `BuildParkingStats_KartaBezIstekaOvajMjesec_AktivnaBezTrenda`. Uslov `IssuedAt <= now && (!ExpiresAt.HasValue \|\| ExpiresAt >= now)`: `BuildParkingStats_KartaUBuducnosti_NijeAktivnaINijeUMjesecnomPrihodu`, `BuildParkingStats_KartaBezIstekaOvajMjesec_AktivnaBezTrenda`, `BuildParkingStats_KartaSaIstekomUBuducnosti_JeAktivna`, `BuildParkingStats_IstekaKarta_NijeAktivnaAliUlaziUPrihod`. Uslovi mjesec/godina: `BuildParkingStats_KartaBezIstekaOvajMjesec_AktivnaBezTrenda`, `BuildParkingStats_IstiMjesecProslaGodina_NijeUMjesecnomPrihodu`, `BuildParkingStats_DrugiMjesecIstaGodina_UlaziSamoUUkupniPrihod`, `BuildParkingStats_KartaProsliMjesec_RacunaTrendMinusStotinu`, `BuildParkingStats_ProsliMjesecProslaGodina_NijeUPrihoduProslogMjeseca` |
+| **Loop coverage** | Da | Obje petlje iteriraju po kolekciji bez fiksne gornje granice, pa se testiraju scenariji 0, 1, 2 i više prolaza (granični slučajevi n−1, n, n+1 nisu primjenjivi) | Vanjska petlja: `BuildParkingStats_NemaParkinga_VracaPrazanRezultat` (0), `BuildParkingStats_KartaBezIstekaOvajMjesec_AktivnaBezTrenda` (1), `BuildParkingStats_ViseParkinga_RacunaNezavisnoPoParkingu` (3). Unutrašnja petlja: `BuildParkingStats_ParkingBezKarataSaMjestima_PopunjenostNula` (0), `BuildParkingStats_KartaBezIstekaOvajMjesec_AktivnaBezTrenda` (1), `BuildParkingStats_PrihodRaste_TrendPedesetPosto` (2), `BuildParkingStats_ViseKarataSaMjesavinom_ZbrajaSamoVazece` (5) |
+| **Data flow coverage** | Da | / | Varijable `trendPercent` i `revenueLastMonth`: `BuildParkingStats_KartaBezIstekaOvajMjesec_AktivnaBezTrenda` (def `null` → upotreba), `BuildParkingStats_PrihodRaste_TrendPedesetPosto`, `BuildParkingStats_PrihodPada_TrendNegativan`, `BuildParkingStats_KartaProsliMjesec_RacunaTrendMinusStotinu` (redefinicija → upotreba). Varijabla `active` i `OccupancyPercent`: `BuildParkingStats_VecaPopunjenostOdSto_OgranicenaNaSto` |
+| **Path coverage** | Da (djelimično) | Svi mogući putevi se ne mogu pokriti jer dvije ugniježđene petlje daju neograničen broj kombinacija, pa je pokriven skup putanja P1–P12 | `BuildParkingStats_ViseParkinga_RacunaNezavisnoPoParkingu`, `BuildParkingStats_ViseKarataSaMjesavinom_ZbrajaSamoVazece` i svi testovi iz tabele 2.2 |
 
 ### 2.2. Dizajnirani testni slučajevi (Pregled)
 
 | ID testa | Naziv unit test metode u kodu | Ulazni parametri | Očekivani izlaz / ponašanje | Koju granu / putanju pokriva (čvorovi sa CFG-a) |
 | :--- | :--- | :--- | :--- | :--- |
-| **TC-01** | `NazivTesta_1` | `[ulaz]` | `[izlaz]` | `[npr. 1 -> 2 -> 4 -> 8]` |
-| **TC-02** | `NazivTesta_2` | `[ulaz]` | `[izlaz]` | `[npr. 1 -> 2 -> 3 -> 5 -> 8]` |
-| **TC-03** | `[...]` | `[...]` | `[...]` | `[...]` |
+| **TC-01** | `BuildParkingStats_NemaParkinga_VracaPrazanRezultat` | prazna lista parkinga | prazna lista | 1-2-24 (P1) |
+| **TC-02** | `BuildParkingStats_ParkingBezKarataIBezMjesta_PopunjenostNula` | 1 parking, `totalSpots = 0`, nema karata | sve vrijednosti 0, `TrendPercent = null` | 1-2-3-4-18-20-22-23-2-24 (P2) |
+| **TC-03** | `BuildParkingStats_ParkingBezKarataSaMjestima_PopunjenostNula` | 1 parking, `totalSpots = 10`, nema karata | popunjenost 0, aktivnih 0 | 1-2-3-4-18-20-21-23-2-24 (P3) |
+| **TC-04** | `BuildParkingStats_OtkazanaKarta_JePreskocena` | otkazana plaćena karta | `TotalTickets = 0`, prihod 0 | 1-2-3-4-5-4-18-20-21-23-2-24 (P4) |
+| **TC-05** | `BuildParkingStats_NeplacenaKarta_JePreskocena` | neplaćena karta | `TotalTickets = 0`, prihod 0 | ...4-5-6-4-18... (P5) |
+| **TC-06** | `BuildParkingStats_KartaUBuducnosti_NijeAktivnaINijeUMjesecnomPrihodu` | važeća karta izdana sljedeći mjesec | `Active = 0`, mjesečni prihodi 0, ukupni 10 | ...7-8-12-15-4... (P6) |
+| **TC-07** | `BuildParkingStats_KartaBezIstekaOvajMjesec_AktivnaBezTrenda` | karta bez isteka, izdana sada, 10 KM | `Active = 1`, prihod ovaj mjesec 10, `Trend = null`, popunjenost 10% | ...8-9-11-12-13-14-4... (P7) |
+| **TC-08** | `BuildParkingStats_KartaSaIstekomUBuducnosti_JeAktivna` | `ExpiresAt` +1 h | `Active = 1` | ...8-9-10-11-12... |
+| **TC-09** | `BuildParkingStats_IstekaKarta_NijeAktivnaAliUlaziUPrihod` | `ExpiresAt` u prošlosti | `Active = 0`, prihod ovaj mjesec 10 | ...8-9-10-12... |
+| **TC-10** | `BuildParkingStats_IstiMjesecProslaGodina_NijeUMjesecnomPrihodu` | karta izdana prije godinu dana | `RevenueThisMonth = 0`, `TotalRevenue = 10` | ...12-13-15-4... (P8) |
+| **TC-11** | `BuildParkingStats_KartaProsliMjesec_RacunaTrendMinusStotinu` | karta iz prošlog mjeseca, 10 KM | `RevenueLastMonth = 10`, `Trend = -100` | ...12-15-16-17-4-18-19-20... (P9) |
+| **TC-12** | `BuildParkingStats_ProsliMjesecProslaGodina_NijeUPrihoduProslogMjeseca` | karta iz prošlog mjeseca prije godinu dana | `RevenueLastMonth = 0`, `Trend = null` | ...15-16-4... (P10) |
+| **TC-13** | `BuildParkingStats_DrugiMjesecIstaGodina_UlaziSamoUUkupniPrihod` | karta iz drugog mjeseca iste godine | samo `TotalRevenue = 10` | ...12-15-4... |
+| **TC-14** | `BuildParkingStats_PrihodRaste_TrendPedesetPosto` | 150 KM ovaj, 100 KM prošli mjesec | `Trend = +50`, `TotalRevenue = 250` | ...17-4-18-19-20... (P11) |
+| **TC-15** | `BuildParkingStats_PrihodPada_TrendNegativan` | 50 KM ovaj, 100 KM prošli mjesec | `Trend = -50` | ...18-19-20... |
+| **TC-16** | `BuildParkingStats_ViseParkinga_RacunaNezavisnoPoParkingu` | 3 parkinga, karte za dva | prihodi 10, 50 i 0 | povratna grana 23-2 (P12) |
+| **TC-17** | `BuildParkingStats_ViseKarataSaMjesavinom_ZbrajaSamoVazece` | 5 karata (3 važeće, 1 otkazana, 1 neplaćena) | `Total = 3`, prihod 70, `Trend = -25` | više prolaza unutrašnje petlje |
+| **TC-18** | `BuildParkingStats_VecaPopunjenostOdSto_OgranicenaNaSto` | 1 mjesto, 2 aktivne karte | popunjenost 100% | ...20-21-23... |
 
 ### 2.3. Dokaz izvršavanja i pokrivenosti
  **Screenshot Test Runner-a i Code Coverage alata:**
-  `(slika)`
 
----
+  ![Test Runner](dodatak_izvjestaju/ime_studenta/test_runner.png)
 
+  ![Code Coverage](dodatak_izvjestaju/ime_studenta/coverage.png)
 ## 3. Code Tuning (Optimizacija performansi)
 
  **Alat korišten za mjerenje:** `[npr. BenchmarkDotNet / Stopwatch (navesti broj iteracija)]`
