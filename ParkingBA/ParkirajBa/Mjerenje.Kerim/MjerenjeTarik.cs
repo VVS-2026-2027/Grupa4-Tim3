@@ -32,5 +32,6 @@ public static class MjerenjeTarik
         Mjerenje.Ispisi("DetermineCharge", () => servis.DetermineCharge(karta, db, sada).GetAwaiter().GetResult());
         Mjerenje.Ispisi("DetermineCharge1", () => servis.DetermineCharge1(karta, db, sada).GetAwaiter().GetResult());
         Mjerenje.Ispisi("DetermineCharge2", () => servis.DetermineCharge2(karta, db, sada).GetAwaiter().GetResult());
+        Mjerenje.Ispisi("DetermineCharge3", () => servis.DetermineCharge3(karta, db, sada).GetAwaiter().GetResult());
     }
 }

@@ -60,6 +60,94 @@ public class OverstayChargeService : BackgroundService
         }
     }
 
+    internal async Task<decimal> DetermineCharge3(Ticket ticket, ApplicationDbContext db, DateTime? currentTime = null)
+    {
+        DateTime now = currentTime ?? DateTime.Now; //1,2,3
+
+        var overtime = now - ticket.ExpiresAt!.Value; //4
+        var overtimeHours = (int)Math.Ceiling(overtime.TotalHours);//4
+
+        if (overtimeHours <= 0 || ticket.ExitedParking) //5,6,7
+            return -1m;
+
+        var additionalPrice = 0m; //8
+
+        List<Pricing>? parkingPricings;
+        if (!CachedPricingsByParking.TryGetValue(ticket.ParkingObjectId, out parkingPricings))
+        {
+            parkingPricings = await db.Pricing //8
+            .Where(p =>
+                p.ParkingObjectID == ticket.ParkingObjectId &&
+                p.pricingType == PricingType.Hourly)
+            .OrderByDescending(p => p.validFrom)
+            .ToListAsync();
+
+            CachedPricingsByParking[ticket.ParkingObjectId] = parkingPricings;
+        }
+
+        decimal?[] hourPrices = new decimal?[overtimeHours];   // one slot per overtime hour
+        decimal? allDayPrice = null;                    // used for hours no other price covers
+
+        TimeSpan[] overtimeHoursArray = new TimeSpan[overtimeHours];
+        for (int i = 0; i < overtimeHours; i++)
+            overtimeHoursArray[i] = ticket.ExpiresAt.Value.AddHours(i).TimeOfDay;
+
+        foreach (Pricing price in parkingPricings) //9
+        {
+            if (price.validFrom == null || price.validTo == null) //10,11
+            {
+                if (allDayPrice == null) //12
+                    allDayPrice = price.price; //x
+                continue;
+            }
+
+            TimeSpan start = price.validFrom.Value.TimeOfDay; //13
+            TimeSpan end = price.validTo.Value.TimeOfDay;
+
+            int nonNullVals = 0 ;
+
+            for (int i = 0; i < overtimeHours; i++) //14
+            {
+                if (hourPrices[i] != null)
+                {
+                    nonNullVals++;
+                    continue;
+                }
+
+                TimeSpan hour = overtimeHoursArray[i];
+
+                bool applies;
+                if (start < end) //15
+                    applies = hour >= start && hour < end;   // e.g. 06-22 : 16, 17, 18
+                else
+                    applies = hour >= start || hour < end;   // over midnight, e.g. 22-06 : 19 20 21
+
+                if (applies)
+                {//22, 23
+                    hourPrices[i] = price.price; //24
+                    nonNullVals++;
+                }
+            }
+
+            if (nonNullVals == overtimeHours)
+                break;
+        }
+
+        foreach (var hourPrice in hourPrices) //25
+            additionalPrice += hourPrice ?? allDayPrice ?? 0m; //26,27,28,29,30
+
+        if (ticket.AdditionalCharge != additionalPrice && !ticket.AdditionalChargePaid) //31,32,33
+        {
+            ticket.AdditionalCharge = additionalPrice;
+            ticket.AdditionalChargePaid = false;
+            ticket.QrCodeActive = false;
+        }
+
+        await db.SaveChangesAsync(); //34
+
+        return additionalPrice;
+    }
+
     internal async Task<decimal> DetermineCharge2(Ticket ticket, ApplicationDbContext db, DateTime? currentTime = null)
     {
         DateTime now = currentTime ?? DateTime.Now; //1,2,3
