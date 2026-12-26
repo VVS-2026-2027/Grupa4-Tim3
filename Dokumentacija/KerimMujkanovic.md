@@ -105,6 +105,9 @@ Metoda za izračun statistike parkinga je proširena dopunom uslova za preskakan
   ![Test Runner](dodatak_izvjestaju/ime_studenta/test_runner.png)
 
   ![Code Coverage](dodatak_izvjestaju/ime_studenta/coverage.png)
+   ![Code Coverage](dodatak_izvjestaju/ime_studenta/coverage1.png)
+
+   
 ## 3. Code Tuning (Optimizacija performansi)
 
  **Alat korišten za mjerenje:** `[npr. BenchmarkDotNet / Stopwatch (navesti broj iteracija)]`
