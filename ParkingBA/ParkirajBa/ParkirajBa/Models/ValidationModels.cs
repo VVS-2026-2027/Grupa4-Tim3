@@ -102,6 +102,49 @@ namespace ParkirajBa.Models
         [RegularExpression(@"^[0-9]{3,4}$", ErrorMessage = "CVV mora sadržavati tačno 3 ili 4 cifre.")]
         public string CVV { get; set; }
 
+        // Pomoćna metoda za validaciju broja kartice (Luhn algoritam)
+        private static bool IsValidCardNumber(string? cardNumber)
+        {
+            if (string.IsNullOrWhiteSpace(cardNumber))
+            {
+                return false;
+            }
+
+            int sum = 0;
+            int digitCount = 0;
+            bool alternate = false;
+
+            for (int i = cardNumber.Length - 1; i >= 0; i--)
+            {
+                char c = cardNumber[i];
+                if (c == ' ' || c == '-')
+                {
+                    continue;
+                }
+
+                if (!char.IsDigit(c))
+                {
+                    return false;
+                }
+
+                int nx = c - '0';
+                if (alternate)
+                {
+                    nx *= 2;
+                    if (nx > 9)
+                    {
+                        nx -= 9;
+                    }
+                }
+
+                sum += nx;
+                digitCount++;
+                alternate = !alternate;
+            }
+
+            return digitCount >= 13 && digitCount <= 19 && sum % 10 == 0;
+        }
+
         public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
         {
             string cleanCard = (CardNumber ?? string.Empty).Replace(" ", "").Replace("-", "");
@@ -211,28 +254,10 @@ namespace ParkirajBa.Models
             yield break;
         }
 
-        // Tuning 3: static Regex + direktno čitanje MM i yy + Tuning 1 i 2
+        // Tuning 3: static Regex + direktno čitanje MM i yy + Tuning 1 i 2 (refaktorisano sa IsValidCardNumber)
         public IEnumerable<ValidationResult> Validate3(ValidationContext validationContext)
         {
-            string card = CardNumber ?? string.Empty;
-
-            int sum = 0;
-            int digitCount = 0;
-            bool alternate = false;
-
-            for (int i = card.Length - 1; i >= 0; i--)
-            {
-                char c = card[i];
-                if (c == ' ' || c == '-') continue;
-
-                int nx = c - '0';
-                if (alternate) { nx *= 2; if (nx > 9) nx -= 9; }
-                sum += nx;
-                digitCount++;
-                alternate = !alternate;
-            }
-
-            if (digitCount < 13 || digitCount > 19 || sum % 10 != 0)
+            if (!IsValidCardNumber(CardNumber))
             {
                 yield return new ValidationResult("Broj kreditne kartice nije validan.", new[] { nameof(CardNumber) });
             }
