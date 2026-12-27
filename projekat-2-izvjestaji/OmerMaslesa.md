@@ -181,3 +181,4 @@ Treća izmjena mijenja ponašanje: znak koji nije cifra sada daje grešku za `Ca
 | `a28b8ea` | refactor: izdvojen IsValidCardNumber, uskladjeni testovi | Prvi refaktoring (unutar `Validate3`, kasnije ispravljen) |
 | `cfa66af` | ispravljeno: refaktoring u Validate4 (IsValidCardNumber) i test ekvivalentnosti verzija | Refaktoring u novoj metodi `Validate4` |
 | `c52cc30` | mjerenje: prepravljena putanja za merge (Mjerenje-Kerim), dodan MjerenjeOmer sa Validate4 | Mjerenje poslije refaktoringa |
+| `99654c6` | ociscen komentar Validate4 i test ekvivalentnosti | Čišćenje komentara (bez promjene ponašanja) |
