@@ -552,11 +552,6 @@ namespace ParkirajBa.Controllers
                         revenueLastMonth += ticket.Price;
                 }
 
-                // Trend se ne računa ako je prošli mjesec 0 (dijeljenje nulom)
-                double? trendPercent = null;
-                if (revenueLastMonth > 0)
-                    trendPercent = (double)((revenueThisMonth - revenueLastMonth) / revenueLastMonth * 100);
-
                 result.Add(new ParkingStatViewModel
                 {
                     Parking = parking,
@@ -566,7 +561,7 @@ namespace ParkirajBa.Controllers
                     OccupancyPercent = parking.totalSpots > 0 ? Math.Min((double)activeTickets / (double)parking.totalSpots * 100, 100) : 0,
                     RevenueThisMonth = revenueThisMonth,
                     RevenueLastMonth = revenueLastMonth,
-                    TrendPercent = trendPercent
+                    TrendPercent = CalculateTrend(revenueThisMonth, revenueLastMonth)
                 });
             }
 
@@ -594,6 +589,15 @@ namespace ParkirajBa.Controllers
 
         private static bool IsActive(Ticket ticket, DateTime now) =>
             ticket.IssuedAt <= now && (!ticket.ExpiresAt.HasValue || ticket.ExpiresAt >= now);
+
+        // Trend se ne računa ako je prošli mjesec 0 (dijeljenje nulom)
+        private static double? CalculateTrend(decimal revenueThisMonth, decimal revenueLastMonth)
+        {
+            if (revenueLastMonth <= 0)
+                return null;
+
+            return (double)((revenueThisMonth - revenueLastMonth) / revenueLastMonth * 100);
+        }
         private static void BuildExcelHeader(IXLWorksheet ws, string title, string subtitle, int cols)
         {
             ws.Range(1, 1, 1, cols).Merge();
