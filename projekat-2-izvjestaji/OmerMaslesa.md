@@ -35,7 +35,7 @@ Ostala stanja metode `Validate`:
 | Prije proširenja (`validate CC6-omaslesa1.png`) | `6` | `6` | `58` | Odluke: `if` sa dva `\|\|` (3), `match.Success`, istek roka (ukupno 5, pa 5 + 1) |
 | Bazna `Validate` u `b3ded81` (`validate1-3.png`) | `11` | `11` | `50` | Dodana su dva operatora `??` (`CardNumber ?? string.Empty` i `ExpiryDate ?? string.Empty`). Code Metrics svaki `??` broji kao odluku, pa 10 + 1 = 11 |
 
-Ručni proračun i Code Metrics se slažu u sva tri stanja. Razlika između 9 i 11 ne dolazi od alata, nego od dvije null-zaštite dodane najkasnije u `b3ded81` (u baznu metodu i sve tuning varijante). Kod `null` ulaza prije je bacan `NullReferenceException`, a sada se vraća greška validacije.
+Ručni proračun i Code Metrics se slažu u sva tri stanja. Razlika između 9 i 11 ne dolazi od alata, nego od dvije null-zaštite dodane u `b3ded81` (u baznu metodu i sve tuning varijante). Kod `null` ulaza prije je bacan `NullReferenceException`, a sada se vraća greška validacije.
 
 ### 1.2. Kontrolni graf i IDE Code Metrics
 * **Kontrolni graf (CFG za stanje `d1c85d7`, CC 9):**
@@ -98,7 +98,12 @@ Svi nazivi počinju sa `CardPaymentViewModel_`. Gdje nije drugačije navedeno, d
 
 ### 2.3. Dokaz izvršavanja
 `dotnet test` rezime (finalno stanje, uključujući test ekvivalentnosti verzija): `total: 439, failed: 0, succeeded: 436, skipped: 3, duration: 6.6s`; `Build succeeded` (bez grešaka, 5 upozorenja koja nisu vezana za ovu metodu).
+
+Pokrivenost klase `CardPaymentViewModel` (Fine Code Coverage): linije `98.8%` (165 pokriveno, 2 nepokrivene), grane `91.5%` (108 od 118). Po metodama (Visual Studio Code Coverage): `Validate` i `Validate1`–`Validate4` imaju `100%` linija, a `IsValidCardNumber` `93.5%`.
+
 ![Code Coverage](./dodatak_izvjestaju/omer_maslesa/coverage.png)
+![Code Coverage po metodama](./dodatak_izvjestaju/omer_maslesa/coverage_po_metodama.png)
+![Test Runner](./dodatak_izvjestaju/omer_maslesa/testovi.png)
 
 ---
 
