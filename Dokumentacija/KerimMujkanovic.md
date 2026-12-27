@@ -107,26 +107,24 @@ Metoda za izračun statistike parkinga je proširena dopunom uslova za preskakan
   ![Code Coverage](dodatak_izvjestaju/ime_studenta/coverage.png)
    ![Code Coverage](dodatak_izvjestaju/ime_studenta/coverage1.png)
 
-   
+
 ## 3. Code Tuning (Optimizacija performansi)
 
- **Alat korišten za mjerenje:** `[npr. BenchmarkDotNet / Stopwatch (navesti broj iteracija)]`
-
+ **Alat korišten za mjerenje:** `Stopwatch` i `GC.GetAllocatedBytesForCurrentThread` (klasa `Mjerenje`, projekat `Mjerenje.Kerim`), Release mod bez debuggera, 100 iteracija zagrijavanja, 7 serija po 1000 iteracija, medijan serija; 200 parkinga i 20.000 karata (fiksni seed); sve verzije mjerene u jednom pokretanju.
+ 
 
 ### 3.1. Pregled primijenjenih tehnika i rezultata mjerenja
 
 | Faza / Tehnika tuninga | Git Commit Hash | Opis izmjene (1 rečenica) | Vrijeme izvršavanja ($\mu s$ / $ms$) | Alocirana memorija (B / KB) | McCabe ($V(G)$) | Indeks održavanja (MI) |
 | :--- | :---: | :--- | :---: | :---: | :---: | :---: |
-| **0. Baseline (prije tuninga)** | `[hash]` | Početno stanje metode | `[vrijeme]` | `[memorija]` | `[broj]` | `[broj]` |
-| **1. [Naziv tehnike 1]** | `[hash]` | `[šta je urađeno]` | `[vrijeme]` | `[memorija]` | `[broj]` | `[broj]` |
-| **2. [Naziv tehnike 2]** | `[hash]` | `[šta je urađeno]` | `[vrijeme]` | `[memorija]` | `[broj]` | `[broj]` |
-| **3. [Naziv tehnike 3]** | `[hash]` | `[šta je urađeno]` | `[vrijeme]` | `[memorija]` | `[broj]` | `[broj]` |
+| **0. Baseline (prije tuninga)** | `240c38f` | Početno stanje metode `BuildParkingStatsAsync` | 22037.13 µs (22,04 ms) | 229264 B (223,9 KB) | 14 | 48 |
+| **1. Izbacivanje ToList()** | `c7c841a` | Izbačen `ToList()` koji je za svaki parking pravio novu listu karata, `Where` se iterira direktno (`BuildParkingStats1`). | 34664.91 µs (34,66 ms) | 58064 B (56,7 KB) | 14 | 48 |
+| **2. Rječnik umjesto prolaska kroz sve karte** | `3ac941c` | Karte se jednim prolazom grupišu po parkingu u `Dictionary`, pa se za svaki parking koristi pretraga po ključu (`BuildParkingStats2`). | 2050.26 µs (2,05 ms) | 488848 B (477,4 KB) | 17 | 45 |
+| **3. Granice mjeseci računate jednom** | `1a74d3c` | Početak ovog, sljedećeg i prošlog mjeseca računa se jednom prije petlji, pa se datum karte poredi s tim granicama umjesto `Month`/`Year` i `AddMonths(-1)` po karti (`BuildParkingStats3`). | 1620.37 µs (1,62 ms) | 488848 B (477,4 KB) | 17 | 44 |
 
 ### 3.2. Diskusija (Performanse vs. Kvalitet koda)
- **Git commit hash sa implementiranim promjenama:** `[unijeti hash]`
- **Kratka analiza (maksimalno 4 rečenice):** `[Prokomentarisati utjecaj tuninga na brzinu/memoriju i objasniti zašto je došlo do promjene McCabe metrike i Indeksa održavanja.]`
-
----
+ **Git commit hash sa implementiranim promjenama:** `1a74d3c`
+ **Kratka analiza (maksimalno 4 rečenice):** Izbacivanje `ToList()` smanjilo je memoriju za oko 75% (229264 → 58064 B), ali je vrijeme poraslo za oko 57%, vjerovatno jer je iteracija preko `Where` iteratora po svih 20.000 karata za svaki od 200 parkinga skuplja po koraku od `ToList()`. Rječnik smanjuje broj koraka s 200 × 20.000 na oko 20.000, pa je vrijeme palo za oko 91% u odnosu na baseline, ali je memorija porasla za oko 113% zbog rječnika i lista po parkingu. Granice mjeseci su dodatno ubrzale metodu za oko 21% u odnosu na verziju 2 uz istu memoriju, jer se `now.AddMonths(-1)` više ne računa po karti. McCabe je ostao 14 u verziji 1 (nijedna odluka nije dodana), a porastao na 17 u verzijama 2 i 3 zbog novog `foreach`, `if` i ternarnog operatora, dok je MI pao s 48 na 45 i 44 zbog više linija koda i grananja.
 
 ## 4. Refaktoring
 
