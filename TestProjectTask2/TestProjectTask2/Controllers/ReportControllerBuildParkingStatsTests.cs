@@ -380,6 +380,13 @@ public sealed class ReportControllerBuildParkingStatsTests
         }
     }
 
+    // White box metoda: obuhvat puteva (regresija nakon code tuninga)
+    // Slučaj: verzija 2 (rječnik) daje isti rezultat kao originalna metoda nad 2000 nasumičnih karata
+    [TestMethod]
+    public async Task Tuning2_DajeIsteRezultateKaoOriginal()
+    {
+        await ProvjeriVerziju((controller, parkings) => controller.BuildParkingStats2(parkings));
+    }
     // ---------- Pomoćne metode ----------
 
     private static async Task<List<ParkingStatViewModel>> Run(List<ParkingObject> parkings, List<Ticket> tickets)
