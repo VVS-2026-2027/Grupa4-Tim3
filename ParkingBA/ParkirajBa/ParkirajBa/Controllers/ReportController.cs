@@ -526,16 +526,7 @@ namespace ParkirajBa.Controllers
             var nextMonthStart = thisMonthStart.AddMonths(1);
             var lastMonthStart = thisMonthStart.AddMonths(-1);
 
-            var ticketsByParking = new Dictionary<int, List<Ticket>>();
-            foreach (var ticket in tickets)
-            {
-                if (!ticketsByParking.TryGetValue(ticket.ParkingObjectId, out var list))
-                {
-                    list = new List<Ticket>();
-                    ticketsByParking[ticket.ParkingObjectId] = list;
-                }
-                list.Add(ticket);
-            }
+            var ticketsByParking = GroupTicketsByParking(tickets);
 
             foreach (var parking in parkings)
             {
@@ -581,6 +572,21 @@ namespace ParkirajBa.Controllers
             }
 
             return result;
+        }
+        private static Dictionary<int, List<Ticket>> GroupTicketsByParking(List<Ticket> tickets)
+        {
+            var ticketsByParking = new Dictionary<int, List<Ticket>>();
+            foreach (var ticket in tickets)
+            {
+                if (!ticketsByParking.TryGetValue(ticket.ParkingObjectId, out var list))
+                {
+                    list = new List<Ticket>();
+                    ticketsByParking[ticket.ParkingObjectId] = list;
+                }
+                list.Add(ticket);
+            }
+
+            return ticketsByParking;
         }
         private static void BuildExcelHeader(IXLWorksheet ws, string title, string subtitle, int cols)
         {
