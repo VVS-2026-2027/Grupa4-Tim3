@@ -216,4 +216,55 @@ public class OverstayChargeServiceTests
         // Assert
         Assert.AreEqual(6m, _baza.Tickets.Single().AdditionalCharge);
     }
+
+    [TestMethod]
+    [TestCategory("Obracun")]
+    [TestProperty("Autor", "Tarik")]
+    public async Task CalculateAdditionalCharge_NovaNaknada_GasiQrKod()
+    {
+        // Arrange – 2,5h zaokruženo na 3 sata × 2 KM
+        DodajSatnuCijenu(2m);
+        Ticket karta = NovaKarta(-2.5);
+
+        // Act
+        await Obracunaj(karta);
+
+        // Assert
+        Assert.AreEqual(6m, karta.AdditionalCharge);
+        Assert.IsFalse(karta.QrCodeActive);
+    }
+
+    [TestMethod]
+    [TestCategory("Obracun")]
+    [TestProperty("Autor", "Tarik")]
+    public async Task CalculateAdditionalCharge_IznosVecUpisan_NeGasiQrKod()
+    {
+        // Arrange – isti iznos je već u karti
+        DodajSatnuCijenu(2m);
+        Ticket karta = NovaKarta(-2.5);
+        karta.AdditionalCharge = 6m;
+
+        // Act
+        await Obracunaj(karta);
+
+        // Assert
+        Assert.IsTrue(karta.QrCodeActive);
+    }
+
+    [TestMethod]
+    [TestCategory("Obracun")]
+    [TestProperty("Autor", "Tarik")]
+    public async Task CalculateAdditionalCharge_NaknadaPlacena_NeUpisujeNaknadu()
+    {
+        // Arrange – dodatna naknada je već plaćena
+        DodajSatnuCijenu(2m);
+        Ticket karta = NovaKarta(-2.5, dodatnaNaplataPlacena: true);
+
+        // Act
+        await Obracunaj(karta);
+
+        // Assert
+        Assert.AreEqual(0m, karta.AdditionalCharge);
+        Assert.IsTrue(karta.QrCodeActive);
+    }
 }
