@@ -32,4 +32,4 @@ Console.WriteLine("Mjerenje: Release mod, bez debuggera. 200 parkinga, 20000 kar
 Console.WriteLine("Zagrijavanje 100, serija 7, po 1000 iteracija, medijan serija.\n");
 
 Mjerenje.Ispisi("0. Baseline", () => controller.BuildParkingStatsAsync(parkings).GetAwaiter().GetResult());
-
+Mjerenje.Ispisi("1. Bez ToList", () => controller.BuildParkingStats1(parkings).GetAwaiter().GetResult());

@@ -334,6 +334,52 @@ public sealed class ReportControllerBuildParkingStatsTests
         Assert.AreEqual(100.0, s.OccupancyPercent, 0.00001);
     }
 
+    // White box metoda: obuhvat puteva (regresija nakon code tuninga)
+    // Slučaj: verzija 1 (bez ToList) daje isti rezultat kao originalna metoda nad 2000 nasumičnih karata
+    [TestMethod]
+    public async Task Tuning1_DajeIsteRezultateKaoOriginal()
+    {
+        await ProvjeriVerziju((controller, parkings) => controller.BuildParkingStats1(parkings));
+    }
+
+    private static async Task ProvjeriVerziju(
+        Func<ReportController, List<ParkingObject>, Task<List<ParkingStatViewModel>>> verzija)
+    {
+        var rnd = new Random(12345);
+        var now = DateTime.Now;
+
+        var parkings = Enumerable.Range(1, 30).Select(i => P(i, rnd.Next(0, 50))).ToList();
+        var tickets = new List<Ticket>();
+        for (int i = 0; i < 2000; i++)
+        {
+            var issued = now.AddDays(rnd.Next(-800, 60)).AddMinutes(rnd.Next(0, 1440));
+            DateTime? expires = rnd.Next(3) == 0 ? null : issued.AddHours(rnd.Next(1, 24 * 40));
+            tickets.Add(T(rnd.Next(1, 35), rnd.Next(1, 100), issued, expires,
+                paid: rnd.Next(5) != 0, cancelled: rnd.Next(7) == 0));
+        }
+
+        using var fixture = new Fixture();
+        fixture.Repository
+            .Setup(repository => repository.GetTicketsByParkingIdsAsync(It.IsAny<List<int>>()))
+            .ReturnsAsync(tickets);
+
+        var expected = await fixture.Controller.BuildParkingStatsAsync(parkings);
+        var actual = await verzija(fixture.Controller, parkings);
+
+        Assert.AreEqual(expected.Count, actual.Count);
+        for (int i = 0; i < expected.Count; i++)
+        {
+            Assert.AreSame(expected[i].Parking, actual[i].Parking);
+            Assert.AreEqual(expected[i].TotalTickets, actual[i].TotalTickets);
+            Assert.AreEqual(expected[i].ActiveTickets, actual[i].ActiveTickets);
+            Assert.AreEqual(expected[i].TotalRevenue, actual[i].TotalRevenue);
+            Assert.AreEqual(expected[i].OccupancyPercent, actual[i].OccupancyPercent);
+            Assert.AreEqual(expected[i].RevenueThisMonth, actual[i].RevenueThisMonth);
+            Assert.AreEqual(expected[i].RevenueLastMonth, actual[i].RevenueLastMonth);
+            Assert.AreEqual(expected[i].TrendPercent, actual[i].TrendPercent);
+        }
+    }
+
     // ---------- Pomoćne metode ----------
 
     private static async Task<List<ParkingStatViewModel>> Run(List<ParkingObject> parkings, List<Ticket> tickets)
