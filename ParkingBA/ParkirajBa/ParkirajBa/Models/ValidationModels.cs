@@ -254,8 +254,50 @@ namespace ParkirajBa.Models
             yield break;
         }
 
-        // Tuning 3: static Regex + direktno čitanje MM i yy + Tuning 1 i 2 (refaktorisano sa IsValidCardNumber)
+        // Tuning 3: static Regex + direktno čitanje MM i yy + Tuning 1 i 2
         public IEnumerable<ValidationResult> Validate3(ValidationContext validationContext)
+        {
+            string card = CardNumber ?? string.Empty;
+
+            int sum = 0;
+            int digitCount = 0;
+            bool alternate = false;
+
+            for (int i = card.Length - 1; i >= 0; i--)
+            {
+                char c = card[i];
+                if (c == ' ' || c == '-') continue;
+
+                int nx = c - '0';
+                if (alternate) { nx *= 2; if (nx > 9) nx -= 9; }
+                sum += nx;
+                digitCount++;
+                alternate = !alternate;
+            }
+
+            if (digitCount < 13 || digitCount > 19 || sum % 10 != 0)
+            {
+                yield return new ValidationResult("Broj kreditne kartice nije validan.", new[] { nameof(CardNumber) });
+            }
+
+            string expiry = ExpiryDate ?? string.Empty;
+            if (expiry.Length == 5 && ExpiryDateRegex.IsMatch(expiry))
+            {
+                int month = (expiry[0] - '0') * 10 + (expiry[1] - '0');
+                int year = 2000 + (expiry[3] - '0') * 10 + (expiry[4] - '0');
+
+                var lastDayOfMonth = new DateTime(year, month, DateTime.DaysInMonth(year, month), 23, 59, 59);
+                if (lastDayOfMonth < DateTime.UtcNow)
+                {
+                    yield return new ValidationResult("Kreditna kartica je istekla.", new[] { nameof(ExpiryDate) });
+                }
+            }
+
+            yield break;
+        }
+
+        // Tuning 4: static Regex + direktno čitanje MM i yy + Tuning 1 i 2 (refaktorisano sa IsValidCardNumber)
+        public IEnumerable<ValidationResult> Validate4(ValidationContext validationContext)
         {
             if (!IsValidCardNumber(CardNumber))
             {

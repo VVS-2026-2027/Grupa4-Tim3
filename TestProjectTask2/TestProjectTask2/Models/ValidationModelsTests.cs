@@ -448,6 +448,73 @@ namespace ParkirajBa.Tests.Models
             Assert.AreEqual(nameof(model.ExpiryDate), errors[1].MemberNames.Single());
         }
 
+        // =====================================================================================
+        // Zalijepi UNUTAR klase ValidationModelsTests, iznad metode ValidirajSvojstvo.
+        // Provjerava da Validate1, Validate2, Validate3 (tuning) i Validate4 (refaktoring)
+        // daju isti rezultat kao bazna Validate. Ulazi bez slova namjerno nisu uključeni:
+        // bazna Validate za slovo baca FormatException, a ostale verzije se ponašaju drugačije
+        // (to ide u izvještaj kao poznata razlika).
+        // =====================================================================================
+
+        public static IEnumerable<object[]> VerzijeMetode() =>
+            new[] { "Validate1", "Validate2", "Validate3", "Validate4" }.Select(verzija => new object[] { verzija });
+
+        private static IEnumerable<ValidationResult> PozoviVerziju(CardPaymentViewModel model, string verzija)
+        {
+            var context = new ValidationContext(model);
+            return verzija switch
+            {
+                "Validate1" => model.Validate1(context),
+                "Validate2" => model.Validate2(context),
+                "Validate3" => model.Validate3(context),
+                "Validate4" => model.Validate4(context),
+                _ => model.Validate(context)
+            };
+        }
+
+        private static string Sazmi(IEnumerable<ValidationResult> greske) =>
+            string.Join("|", greske.Select(g => g.ErrorMessage + ":" + string.Join(",", g.MemberNames)));
+
+        // Provjera ekvivalentnosti: svaka tuning/refaktoring verzija daje isti rezultat kao bazna Validate
+        [TestMethod]
+        [TestCategory("Tuning")]
+        [Priority(1)]
+        [Timeout(5000)]
+        [DynamicData(nameof(VerzijeMetode))]
+        public void CardPaymentViewModel_TuningIRefaktoringVerzije_DajuIstiRezultatKaoBaznaValidate(string verzija)
+        {
+            // Arrange
+            string[] brojevi =
+            {
+        "4111111111111111", "4111 1111 1111 1111", "4111-1111-1111-1111", "4111111111111112",
+        "4222222222222", "111111111113", "00004111111111111111", "5555555555554444",
+        "123", "18", ""
+    };
+            string[] datumi =
+            {
+        BuduciDatum(),
+        DateTime.UtcNow.AddMonths(-2).ToString("MM/yy", CultureInfo.InvariantCulture),
+        DateTime.UtcNow.ToString("MM/yy", CultureInfo.InvariantCulture),
+        "1229",
+        ""
+    };
+
+            foreach (var broj in brojevi)
+            {
+                foreach (var datum in datumi)
+                {
+                    var model = NapraviPlacanje(broj, datum);
+
+                    // Act
+                    var ocekivano = Sazmi(model.Validate(new ValidationContext(model)).ToList());
+                    var dobijeno = Sazmi(PozoviVerziju(model, verzija).ToList());
+
+                    // Assert
+                    Assert.AreEqual(ocekivano, dobijeno, $"Verzija: {verzija}, broj: '{broj}', datum: '{datum}'");
+                }
+            }
+        }
+
         private static bool ValidirajSvojstvo(object model, string nazivSvojstva, object vrijednost)
         {
             var context = new ValidationContext(model) { MemberName = nazivSvojstva };
@@ -474,4 +541,7 @@ namespace ParkirajBa.Tests.Models
         private static string BuduciDatum() =>
             DateTime.UtcNow.AddYears(2).ToString("MM/yy", CultureInfo.InvariantCulture);
     }
+
+    
 }
+
