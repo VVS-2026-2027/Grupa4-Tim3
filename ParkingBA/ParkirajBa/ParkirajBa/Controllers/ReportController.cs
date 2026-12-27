@@ -526,40 +526,40 @@ namespace ParkirajBa.Controllers
             var nextMonthStart = thisMonthStart.AddMonths(1);
             var lastMonthStart = thisMonthStart.AddMonths(-1);
 
-            var byParking = new Dictionary<int, List<Ticket>>();
-            foreach (var t in tickets)
+            var ticketsByParking = new Dictionary<int, List<Ticket>>();
+            foreach (var ticket in tickets)
             {
-                if (!byParking.TryGetValue(t.ParkingObjectId, out var list))
+                if (!ticketsByParking.TryGetValue(ticket.ParkingObjectId, out var list))
                 {
                     list = new List<Ticket>();
-                    byParking[t.ParkingObjectId] = list;
+                    ticketsByParking[ticket.ParkingObjectId] = list;
                 }
-                list.Add(t);
+                list.Add(ticket);
             }
 
-            foreach (var p in parkings)
+            foreach (var parking in parkings)
             {
-                var pt = byParking.TryGetValue(p.ID, out var found) ? found : NoTickets;
+                var parkingTickets = ticketsByParking.TryGetValue(parking.ID, out var found) ? found : NoTickets;
 
-                int total = 0, active = 0;
+                int totalTickets = 0, activeTickets = 0;
                 decimal totalRevenue = 0, revenueThisMonth = 0, revenueLastMonth = 0;
 
-                foreach (var t in pt)
+                foreach (var ticket in parkingTickets)
                 {
                     // Otkazane i neplaćene karte se preskaču
-                    if (t.IsCancelled || !t.IsPaid)
+                    if (ticket.IsCancelled || !ticket.IsPaid)
                         continue;
 
-                    total++;
-                    totalRevenue += t.Price;
+                    totalTickets++;
+                    totalRevenue += ticket.Price;
 
-                    if (t.IssuedAt <= now && (!t.ExpiresAt.HasValue || t.ExpiresAt >= now))
-                        active++;
+                    if (ticket.IssuedAt <= now && (!ticket.ExpiresAt.HasValue || ticket.ExpiresAt >= now))
+                        activeTickets++;
 
-                    if (t.IssuedAt >= thisMonthStart && t.IssuedAt < nextMonthStart)
-                        revenueThisMonth += t.Price;
-                    else if (t.IssuedAt >= lastMonthStart && t.IssuedAt < thisMonthStart)
-                        revenueLastMonth += t.Price;
+                    if (ticket.IssuedAt >= thisMonthStart && ticket.IssuedAt < nextMonthStart)
+                        revenueThisMonth += ticket.Price;
+                    else if (ticket.IssuedAt >= lastMonthStart && ticket.IssuedAt < thisMonthStart)
+                        revenueLastMonth += ticket.Price;
                 }
 
                 // Trend se ne računa ako je prošli mjesec 0 (dijeljenje nulom)
@@ -569,11 +569,11 @@ namespace ParkirajBa.Controllers
 
                 result.Add(new ParkingStatViewModel
                 {
-                    Parking = p,
-                    TotalTickets = total,
-                    ActiveTickets = active,
+                    Parking = parking,
+                    TotalTickets = totalTickets,
+                    ActiveTickets = activeTickets,
                     TotalRevenue = totalRevenue,
-                    OccupancyPercent = p.totalSpots > 0 ? Math.Min((double)active / (double)p.totalSpots * 100, 100) : 0,
+                    OccupancyPercent = parking.totalSpots > 0 ? Math.Min((double)activeTickets / (double)parking.totalSpots * 100, 100) : 0,
                     RevenueThisMonth = revenueThisMonth,
                     RevenueLastMonth = revenueLastMonth,
                     TrendPercent = trendPercent
