@@ -128,26 +128,46 @@ Metoda za izračun statistike parkinga je proširena dopunom uslova za preskakan
 
 ## 4. Refaktoring
 
- **Finalni Git commit hash (nakon refaktoringa):** `[unijeti hash]`
+ **Finalni Git commit hash (nakon refaktoringa):** `645fd32`
 
 ### 4.1. Pregled refaktoring koraka po checklisti
 
 | Redni br. | Naziv refaktoring tehnike | Stavka iz checkliste (Predavanje 8-1) | Kratki opis promjene u kodu |
 | :---: | :--- | :--- | :--- |
-| **1.** | `[npr. Extract Method]` | `[npr. Stavka 4 - Preduga metoda]` | `[Izdvojen blok za validaciju u zasebnu metodu]` |
-| **2.** | `[npr. Replace Magic Number]` | `[npr. Stavka 12 - Magični brojevi]` | `[Uvedene konstante za koeficijente]` |
-| **3.** | `[...]` | `[...]` | `[...]` |
+| **1.** | Rename Variable | Data Level: Rename a variable with a clearer or more informative name | Skraćena imena (`p`, `pt`, `t`, `total`, `active`) zamijenjena opisnim (`parking`, `parkingTickets`, `ticket`, `totalTickets`, `activeTickets`). |
+| **2.** | Extract Method | Routine Level: Extract a routine; razlog: A routine is too long | Grupisanje karata po parkingu izdvojeno u `GroupTicketsByParking`. |
+| **3.** | Move Boolean Expression Into Function | Statement Level: Move a complex boolean expression into a well-named boolean function | Uslovi sa `&&` i `\|\|` izdvojeni u `IsCountable` i `IsActive`. |
+| **4.** | Extract Method + Early Return | Routine Level: Extract a routine; Statement Level: Return as soon as you know the answer instead of assigning a return value within nested if-then-else statements | Izračun trenda izdvojen u `CalculateTrend`, koja vraća `null` čim je prošli mjesec 0. |
+| **5.** | Extract Method | Routine Level: Extract a routine; Data Level: Replace an expression with a routine | Ternarni izraz za popunjenost izdvojen u `CalculateOccupancy`. |
+| **6.** | Replace Magic Number | Data Level: Replace a magic number with a named constant | Broj 100 zamijenjen konstantama `PercentMultiplier` i `MaxOccupancyPercent`. |
+| **7.** | Group Related Data Into a Class | Razlog: Related data items that are used together are not organized into classes; Data Level: Replace a traditional record with a data class | Tri granice mjeseci grupisane u `MonthBoundaries` s metodama `IsThisMonth` i `IsLastMonth`. |
+| **8.** | Extract Method | Routine Level: Extract a routine; razlog: A loop is too long or too deeply nested | Obračun za jedan parking izdvojen u `BuildStat`, pa glavna metoda samo učitava podatke i sklapa rezultat. |
 
 ### 4.2. Poređenje metrika (Poslije tuninga vs. Poslije refaktoringa)
 
+Metrike glavne metode `BuildParkingStats3`:
+
 | Metrika (Code Metrics) | Poslije Code Tuninga (Faza 3) | Poslije Refaktoringa (Faza 4) | Promjena ($\Delta$) |
 | :--- | :---: | :---: | :---: |
-| **Ciklomatska kompleksnost ($V(G)$)** | `[broj]` | `[broj]` | `[npr. -4]` |
-| **Broj linija koda (LOC)** | `[broj]` | `[broj]` | `[npr. -12]` |
-| **Indeks održavanja (MI)** | `[broj]` | `[broj]` | `[npr. +15]` |
+| **Ciklomatska kompleksnost ($V(G)$)** | 17 | 3 | -14 |
+| **Broj linija koda (LOC), source / executable** | 67 / 28 | 17 / 10 | -50 / -18 |
+| **Indeks održavanja (MI)** | 44 | 61 | +17 |
+
+Metrike metoda nastalih refaktoringom:
+
+| Metoda | CC | MI | LOC (source / executable) |
+| :--- | :---: | :---: | :---: |
+| `BuildStat` | 6 | 59 | 38 / 10 |
+| `GroupTicketsByParking` | 3 | 67 | 15 / 7 |
+| `IsCountable` | 2 | 91 | 3 / 1 |
+| `IsActive` | 3 | 87 | 2 / 1 |
+| `CalculateTrend` | 2 | 81 | 9 / 2 |
+| `CalculateOccupancy` | 2 | 76 | 8 / 3 |
+| `MonthBoundaries` (struktura) | 6 | 90 | 12 / 4 |
 
  **Screenshot finalnog stanja Code Metrics alata:**
-  `(slika)`
+
+  ![Code Metrics nakon refaktoringa](dodatak_izvjestaju/ime_studenta/metrics_finalno.png)
 
 ### 4.3. Zaključak o refaktoringu
- **Kratka analiza (maksimalno 3 rečenice):** `[Kako je refaktoring utjecao na čitljivost i metrike?]`
+ **Kratka analiza (maksimalno 3 rečenice):** Refaktoring je glavnu metodu sveo s CC 17 na 3 i s 67 na 17 linija, a MI je porastao s 44 na 61, jer je logika raspoređena u male metode s opisnim imenima (`IsActive`, `CalculateTrend`, `BuildStat`). Broj odluka u kodu je ostao isti (16, računato iz vrijednosti CC), ali nijedna metoda nema CC veći od 6, pa se svaki dio može čitati i testirati zasebno. Cijena je veći broj metoda i više ukupno linija koda (38 izvršnih naspram 28), što je uobičajeno za ovakvu raspodjelu.
