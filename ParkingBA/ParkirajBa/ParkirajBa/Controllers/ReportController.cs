@@ -346,29 +346,285 @@ namespace ParkirajBa.Controllers
         //  PRIVATE HELPERS
         // ══════════════════════════════════════════════════════
 
-        private async Task<List<ParkingStatViewModel>> BuildParkingStatsAsync(List<ParkingObject> parkings)
+        internal async Task<List<ParkingStatViewModel>> BuildParkingStatsAsync(List<ParkingObject> parkings)
         {
             var tickets = await _parkingRepository.GetTicketsByParkingIdsAsync(parkings.Select(p => p.ID).ToList());
             var now = DateTime.Now;
+            var result = new List<ParkingStatViewModel>();
 
-            return parkings.Select(p =>
+            foreach (var p in parkings)
             {
                 var pt = tickets.Where(t => t.ParkingObjectId == p.ID).ToList();
-                var active = pt.Count(t => t.IssuedAt <= now && (!t.ExpiresAt.HasValue || t.ExpiresAt >= now));
 
-                return new ParkingStatViewModel
+                int total = 0, active = 0;
+                decimal totalRevenue = 0, revenueThisMonth = 0, revenueLastMonth = 0;
+
+                foreach (var t in pt)
+                {
+                    // Otkazane i neplaćene karte se preskaču
+                    if (t.IsCancelled || !t.IsPaid)
+                        continue;
+
+                    total++;
+                    totalRevenue += t.Price;
+
+                    if (t.IssuedAt <= now && (!t.ExpiresAt.HasValue || t.ExpiresAt >= now))
+                        active++;
+
+                    if (t.IssuedAt.Month == now.Month && t.IssuedAt.Year == now.Year)
+                        revenueThisMonth += t.Price;
+                    else if (t.IssuedAt.Month == now.AddMonths(-1).Month && t.IssuedAt.Year == now.AddMonths(-1).Year)
+                        revenueLastMonth += t.Price;
+                }
+
+                // Trend se ne računa ako je prošli mjesec 0 (dijeljenje nulom)
+                double? trendPercent = null;
+                if (revenueLastMonth > 0)
+                    trendPercent = (double)((revenueThisMonth - revenueLastMonth) / revenueLastMonth * 100);
+
+                result.Add(new ParkingStatViewModel
                 {
                     Parking = p,
-                    TotalTickets = pt.Count,
+                    TotalTickets = total,
                     ActiveTickets = active,
-                    TotalRevenue = pt.Sum(t => t.Price),
+                    TotalRevenue = totalRevenue,
                     OccupancyPercent = p.totalSpots > 0 ? Math.Min((double)active / (double)p.totalSpots * 100, 100) : 0,
-                    RevenueThisMonth = pt.Where(t => t.IssuedAt.Month == now.Month && t.IssuedAt.Year == now.Year).Sum(t => t.Price),
-                    RevenueLastMonth = pt.Where(t => t.IssuedAt.Month == now.AddMonths(-1).Month && t.IssuedAt.Year == now.AddMonths(-1).Year).Sum(t => t.Price),
-                };
-            }).ToList();
+                    RevenueThisMonth = revenueThisMonth,
+                    RevenueLastMonth = revenueLastMonth,
+                    TrendPercent = trendPercent
+                });
+            }
+
+            return result;
+        }
+        // Tuning 1: izbačen ToList() koji je za svaki parking pravio novu listu karata
+        internal async Task<List<ParkingStatViewModel>> BuildParkingStats1(List<ParkingObject> parkings)
+        {
+            var tickets = await _parkingRepository.GetTicketsByParkingIdsAsync(parkings.Select(p => p.ID).ToList());
+            var now = DateTime.Now;
+            var result = new List<ParkingStatViewModel>();
+
+            foreach (var p in parkings)
+            {
+                var pt = tickets.Where(t => t.ParkingObjectId == p.ID);
+
+                int total = 0, active = 0;
+                decimal totalRevenue = 0, revenueThisMonth = 0, revenueLastMonth = 0;
+
+                foreach (var t in pt)
+                {
+                    // Otkazane i neplaćene karte se preskaču
+                    if (t.IsCancelled || !t.IsPaid)
+                        continue;
+
+                    total++;
+                    totalRevenue += t.Price;
+
+                    if (t.IssuedAt <= now && (!t.ExpiresAt.HasValue || t.ExpiresAt >= now))
+                        active++;
+
+                    if (t.IssuedAt.Month == now.Month && t.IssuedAt.Year == now.Year)
+                        revenueThisMonth += t.Price;
+                    else if (t.IssuedAt.Month == now.AddMonths(-1).Month && t.IssuedAt.Year == now.AddMonths(-1).Year)
+                        revenueLastMonth += t.Price;
+                }
+
+                // Trend se ne računa ako je prošli mjesec 0 (dijeljenje nulom)
+                double? trendPercent = null;
+                if (revenueLastMonth > 0)
+                    trendPercent = (double)((revenueThisMonth - revenueLastMonth) / revenueLastMonth * 100);
+
+                result.Add(new ParkingStatViewModel
+                {
+                    Parking = p,
+                    TotalTickets = total,
+                    ActiveTickets = active,
+                    TotalRevenue = totalRevenue,
+                    OccupancyPercent = p.totalSpots > 0 ? Math.Min((double)active / (double)p.totalSpots * 100, 100) : 0,
+                    RevenueThisMonth = revenueThisMonth,
+                    RevenueLastMonth = revenueLastMonth,
+                    TrendPercent = trendPercent
+                });
+            }
+
+            return result;
         }
 
+        private static readonly List<Ticket> NoTickets = new();
+
+        // Tuning 2: karte se grupišu po parkingu jednim prolazom, pa se parking traži u rječniku
+        internal async Task<List<ParkingStatViewModel>> BuildParkingStats2(List<ParkingObject> parkings)
+        {
+            var tickets = await _parkingRepository.GetTicketsByParkingIdsAsync(parkings.Select(p => p.ID).ToList());
+            var now = DateTime.Now;
+            var result = new List<ParkingStatViewModel>();
+
+            var byParking = new Dictionary<int, List<Ticket>>();
+            foreach (var t in tickets)
+            {
+                if (!byParking.TryGetValue(t.ParkingObjectId, out var list))
+                {
+                    list = new List<Ticket>();
+                    byParking[t.ParkingObjectId] = list;
+                }
+                list.Add(t);
+            }
+
+            foreach (var p in parkings)
+            {
+                var pt = byParking.TryGetValue(p.ID, out var found) ? found : NoTickets;
+
+                int total = 0, active = 0;
+                decimal totalRevenue = 0, revenueThisMonth = 0, revenueLastMonth = 0;
+
+                foreach (var t in pt)
+                {
+                    // Otkazane i neplaćene karte se preskaču
+                    if (t.IsCancelled || !t.IsPaid)
+                        continue;
+
+                    total++;
+                    totalRevenue += t.Price;
+
+                    if (t.IssuedAt <= now && (!t.ExpiresAt.HasValue || t.ExpiresAt >= now))
+                        active++;
+
+                    if (t.IssuedAt.Month == now.Month && t.IssuedAt.Year == now.Year)
+                        revenueThisMonth += t.Price;
+                    else if (t.IssuedAt.Month == now.AddMonths(-1).Month && t.IssuedAt.Year == now.AddMonths(-1).Year)
+                        revenueLastMonth += t.Price;
+                }
+
+                // Trend se ne računa ako je prošli mjesec 0 (dijeljenje nulom)
+                double? trendPercent = null;
+                if (revenueLastMonth > 0)
+                    trendPercent = (double)((revenueThisMonth - revenueLastMonth) / revenueLastMonth * 100);
+
+                result.Add(new ParkingStatViewModel
+                {
+                    Parking = p,
+                    TotalTickets = total,
+                    ActiveTickets = active,
+                    TotalRevenue = totalRevenue,
+                    OccupancyPercent = p.totalSpots > 0 ? Math.Min((double)active / (double)p.totalSpots * 100, 100) : 0,
+                    RevenueThisMonth = revenueThisMonth,
+                    RevenueLastMonth = revenueLastMonth,
+                    TrendPercent = trendPercent
+                });
+            }
+
+            return result;
+        }
+        // Tuning 3: granice mjeseci se računaju jednom, a karta se poredi s tim granicama
+        internal async Task<List<ParkingStatViewModel>> BuildParkingStats3(List<ParkingObject> parkings)
+        {
+            var tickets = await _parkingRepository.GetTicketsByParkingIdsAsync(parkings.Select(p => p.ID).ToList());
+            var now = DateTime.Now;
+            var months = MonthBoundaries.For(now);
+            var ticketsByParking = GroupTicketsByParking(tickets);
+            var result = new List<ParkingStatViewModel>(parkings.Count);
+
+            foreach (var parking in parkings)
+            {
+                var parkingTickets = ticketsByParking.TryGetValue(parking.ID, out var found) ? found : NoTickets;
+                result.Add(BuildStat(parking, parkingTickets, now, months));
+            }
+
+            return result;
+        }
+
+        private static ParkingStatViewModel BuildStat(
+            ParkingObject parking,
+            List<Ticket> parkingTickets,
+            DateTime now,
+            MonthBoundaries months)
+        {
+            int totalTickets = 0, activeTickets = 0;
+            decimal totalRevenue = 0, revenueThisMonth = 0, revenueLastMonth = 0;
+
+            foreach (var ticket in parkingTickets)
+            {
+                if (!IsCountable(ticket))
+                    continue;
+
+                totalTickets++;
+                totalRevenue += ticket.Price;
+
+                if (IsActive(ticket, now))
+                    activeTickets++;
+
+                if (months.IsThisMonth(ticket.IssuedAt))
+                    revenueThisMonth += ticket.Price;
+                else if (months.IsLastMonth(ticket.IssuedAt))
+                    revenueLastMonth += ticket.Price;
+            }
+
+            return new ParkingStatViewModel
+            {
+                Parking = parking,
+                TotalTickets = totalTickets,
+                ActiveTickets = activeTickets,
+                TotalRevenue = totalRevenue,
+                OccupancyPercent = CalculateOccupancy(activeTickets, parking.totalSpots),
+                RevenueThisMonth = revenueThisMonth,
+                RevenueLastMonth = revenueLastMonth,
+                TrendPercent = CalculateTrend(revenueThisMonth, revenueLastMonth)
+            };
+        }
+        private const int PercentMultiplier = 100;
+        private const double MaxOccupancyPercent = 100;
+        private static Dictionary<int, List<Ticket>> GroupTicketsByParking(List<Ticket> tickets)
+        {
+            var ticketsByParking = new Dictionary<int, List<Ticket>>();
+            foreach (var ticket in tickets)
+            {
+                if (!ticketsByParking.TryGetValue(ticket.ParkingObjectId, out var list))
+                {
+                    list = new List<Ticket>();
+                    ticketsByParking[ticket.ParkingObjectId] = list;
+                }
+                list.Add(ticket);
+            }
+
+            return ticketsByParking;
+        }
+
+        // Otkazane i neplaćene karte se ne računaju
+        private static bool IsCountable(Ticket ticket) =>
+            !ticket.IsCancelled && ticket.IsPaid;
+
+        private static bool IsActive(Ticket ticket, DateTime now) =>
+            ticket.IssuedAt <= now && (!ticket.ExpiresAt.HasValue || ticket.ExpiresAt >= now);
+
+        // Trend se ne računa ako je prošli mjesec 0 (dijeljenje nulom)
+      
+        private static double? CalculateTrend(decimal revenueThisMonth, decimal revenueLastMonth)
+        {
+            if (revenueLastMonth <= 0)
+                return null;
+
+            return (double)((revenueThisMonth - revenueLastMonth) / revenueLastMonth * PercentMultiplier);
+        }
+        private static double CalculateOccupancy(int activeTickets, int? totalSpots)
+        {
+            int spots = totalSpots.GetValueOrDefault();
+            if (spots <= 0)
+                return 0;
+
+            return Math.Min((double)activeTickets / spots * PercentMultiplier, MaxOccupancyPercent);
+        }
+        private readonly record struct MonthBoundaries(DateTime ThisMonthStart, DateTime NextMonthStart, DateTime LastMonthStart)
+        {
+            public static MonthBoundaries For(DateTime now)
+            {
+                var thisMonthStart = new DateTime(now.Year, now.Month, 1);
+                return new MonthBoundaries(thisMonthStart, thisMonthStart.AddMonths(1), thisMonthStart.AddMonths(-1));
+            }
+
+            public bool IsThisMonth(DateTime date) => date >= ThisMonthStart && date < NextMonthStart;
+
+            public bool IsLastMonth(DateTime date) => date >= LastMonthStart && date < ThisMonthStart;
+        }
         private static void BuildExcelHeader(IXLWorksheet ws, string title, string subtitle, int cols)
         {
             ws.Range(1, 1, 1, cols).Merge();
@@ -433,5 +689,7 @@ namespace ParkirajBa.Controllers
         public double OccupancyPercent { get; set; }
         public decimal RevenueThisMonth { get; set; }
         public decimal RevenueLastMonth { get; set; }
+        public double? TrendPercent { get; set; }
     }
+
 }
