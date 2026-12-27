@@ -130,7 +130,7 @@ public sealed class ParkingRepositoryRangiranjeTests
         var parking = Parking(7, "Nepoznat kapacitet", null, 5);
         var referentniParking = Parking(70, "Referentni parking", 10, 1);
 
-        var rezultat = Rangiraj(new List<ParkingObject> { parking, referentniParking }, [], 10);
+        var rezultat = Rangiraj(new List<ParkingObject> { parking, referentniParking }, new List<Pricing>(), 10);
 
         CollectionAssert.AreEqual(new[] { 70, 7 }, rezultat.Select(p => p.ID).ToArray());
     }
@@ -143,7 +143,7 @@ public sealed class ParkingRepositoryRangiranjeTests
         var parking = Parking(8, "Nulti kapacitet", 0, 5);
         var referentniParking = Parking(80, "Referentni parking", 10, 1);
 
-        var rezultat = Rangiraj(new List<ParkingObject> { parking, referentniParking }, [], 10);
+        var rezultat = Rangiraj(new List<ParkingObject> { parking, referentniParking }, new List<Pricing>(), 10);
 
         CollectionAssert.AreEqual(new[] { 80, 8 }, rezultat.Select(p => p.ID).ToArray());
     }
@@ -156,7 +156,7 @@ public sealed class ParkingRepositoryRangiranjeTests
         var parking = Parking(9, "Negativna mjesta", 100, -5);
 
         var referentniParking = Parking(90, "Referentni parking", 10, 1);
-        var rezultat = Rangiraj(new List<ParkingObject> { parking, referentniParking }, [], 10);
+        var rezultat = Rangiraj(new List<ParkingObject> { parking, referentniParking }, new List<Pricing>(), 10);
 
         CollectionAssert.AreEqual(new[] { 90, 9 }, rezultat.Select(p => p.ID).ToArray());
     }
@@ -169,7 +169,7 @@ public sealed class ParkingRepositoryRangiranjeTests
         var parking = Parking(10, "Previše mjesta", 100, 150);
 
         var referentniParking = Parking(100, "Referentni parking", 100, 0);
-        var rezultat = Rangiraj(new List<ParkingObject> { parking, referentniParking }, [], 10);
+        var rezultat = Rangiraj(new List<ParkingObject> { parking, referentniParking }, new List<Pricing>(), 10);
 
         CollectionAssert.AreEqual(new[] { 10, 100 }, rezultat.Select(p => p.ID).ToArray());
     }
@@ -183,7 +183,7 @@ public sealed class ParkingRepositoryRangiranjeTests
         var kamere = Parking(12, "Kamere", 100, 0, hasCameras: true);
         var pristup = Parking(13, "Pristup", 100, 0, isDisabledAccessible: true);
 
-        var rezultat = Rangiraj(new List<ParkingObject> { pristup, kamere, punjac }, [], 10);
+        var rezultat = Rangiraj(new List<ParkingObject> { pristup, kamere, punjac }, new List<Pricing>(), 10);
 
         CollectionAssert.AreEqual(new[] { 11, 12, 13 }, rezultat.Select(p => p.ID).ToArray());
     }
@@ -197,7 +197,7 @@ public sealed class ParkingRepositoryRangiranjeTests
             hasEVCharger: true, hasCameras: true, isDisabledAccessible: true);
 
         var referentniParking = Parking(140, "Bez pogodnosti", 100, 0);
-        var rezultat = Rangiraj(new List<ParkingObject> { referentniParking, parking }, [], 10);
+        var rezultat = Rangiraj(new List<ParkingObject> { referentniParking, parking }, new List<Pricing>(), 10);
 
         CollectionAssert.AreEqual(new[] { 14, 140 }, rezultat.Select(p => p.ID).ToArray());
     }
@@ -212,7 +212,7 @@ public sealed class ParkingRepositoryRangiranjeTests
 
         var rezultat = Rangiraj(
             new List<ParkingObject> { parkingSaVecimId, parkingSaManjimId },
-            [],
+            new List<Pricing>(),
             10);
 
         CollectionAssert.AreEqual(new[] { 15, 20 }, rezultat.Select(p => p.ID).ToArray());
@@ -294,7 +294,7 @@ public sealed class ParkingRepositoryRangiranjeTests
             .Select(p => p.ID).ToArray();
         var trecaOptimizacija = _repository.RangirajParkinge3(parkingi, cijene, 10)
             .Select(p => p.ID).ToArray();
-        var refaktorisanaVerzija = _repository.RangirajParkingeRefactored(parkingi, cijene, 10)
+        var refaktorisanaVerzija = _repository.RangirajParkinge(parkingi, cijene, 10)
             .Select(p => p.ID).ToArray();
 
         CollectionAssert.AreEqual(baseline, prvaOptimizacija);
@@ -318,7 +318,7 @@ public sealed class ParkingRepositoryRangiranjeTests
             .Select(p => p.ID).ToArray();
         var trecaOptimizacija = _repository.RangirajParkinge3(parkingi, cijene, 10)
             .Select(p => p.ID).ToArray();
-        var refaktorisanaVerzija = _repository.RangirajParkingeRefactored(parkingi, cijene, 10)
+        var refaktorisanaVerzija = _repository.RangirajParkinge(parkingi, cijene, 10)
             .Select(p => p.ID).ToArray();
 
         CollectionAssert.AreEqual(baseline, prvaOptimizacija);
@@ -328,9 +328,9 @@ public sealed class ParkingRepositoryRangiranjeTests
     }
 
     [TestMethod]
-    public void RangirajParkingeRefactored_NullListaParkinga_VracaPraznuListu()
+    public void RangirajParkinge_NullListaParkinga_VracaPraznuListu()
     {
-        var rezultat = _repository.RangirajParkingeRefactored(null, [], 10);
+        var rezultat = _repository.RangirajParkinge(null, new List<Pricing>(), 10);
 
         Assert.AreEqual(0, rezultat.Count);
     }
