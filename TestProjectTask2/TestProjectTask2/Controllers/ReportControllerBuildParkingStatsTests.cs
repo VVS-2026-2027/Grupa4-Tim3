@@ -387,6 +387,14 @@ public sealed class ReportControllerBuildParkingStatsTests
     {
         await ProvjeriVerziju((controller, parkings) => controller.BuildParkingStats2(parkings));
     }
+
+    // White box metoda: obuhvat puteva (regresija nakon code tuninga)
+    // Slučaj: verzija 3 (granice mjeseci) daje isti rezultat kao originalna metoda nad 2000 nasumičnih karata
+    [TestMethod]
+    public async Task Tuning3_DajeIsteRezultateKaoOriginal()
+    {
+        await ProvjeriVerziju((controller, parkings) => controller.BuildParkingStats3(parkings));
+    }
     // ---------- Pomoćne metode ----------
 
     private static async Task<List<ParkingStatViewModel>> Run(List<ParkingObject> parkings, List<Ticket> tickets)

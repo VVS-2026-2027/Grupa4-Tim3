@@ -34,3 +34,4 @@ Console.WriteLine("Zagrijavanje 100, serija 7, po 1000 iteracija, medijan serija
 Mjerenje.Ispisi("0. Baseline", () => controller.BuildParkingStatsAsync(parkings).GetAwaiter().GetResult());
 Mjerenje.Ispisi("1. Bez ToList", () => controller.BuildParkingStats1(parkings).GetAwaiter().GetResult());
 Mjerenje.Ispisi("2. Rjecnik", () => controller.BuildParkingStats2(parkings).GetAwaiter().GetResult());
+Mjerenje.Ispisi("3. Granice mjeseci", () => controller.BuildParkingStats3(parkings).GetAwaiter().GetResult());
