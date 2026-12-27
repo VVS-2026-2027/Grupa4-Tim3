@@ -296,7 +296,7 @@ namespace ParkirajBa.Models
             yield break;
         }
 
-        // Tuning 4: static Regex + direktno čitanje MM i yy + Tuning 1 i 2 (refaktorisano sa IsValidCardNumber)
+        // // Refaktoring: Validate3 + provjera broja izdvojena u IsValidCardNumber
         public IEnumerable<ValidationResult> Validate4(ValidationContext validationContext)
         {
             if (!IsValidCardNumber(CardNumber))

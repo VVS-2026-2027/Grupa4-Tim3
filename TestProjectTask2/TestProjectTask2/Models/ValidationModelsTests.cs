@@ -448,13 +448,6 @@ namespace ParkirajBa.Tests.Models
             Assert.AreEqual(nameof(model.ExpiryDate), errors[1].MemberNames.Single());
         }
 
-        // =====================================================================================
-        // Zalijepi UNUTAR klase ValidationModelsTests, iznad metode ValidirajSvojstvo.
-        // Provjerava da Validate1, Validate2, Validate3 (tuning) i Validate4 (refaktoring)
-        // daju isti rezultat kao bazna Validate. Ulazi bez slova namjerno nisu uključeni:
-        // bazna Validate za slovo baca FormatException, a ostale verzije se ponašaju drugačije
-        // (to ide u izvještaj kao poznata razlika).
-        // =====================================================================================
 
         public static IEnumerable<object[]> VerzijeMetode() =>
             new[] { "Validate1", "Validate2", "Validate3", "Validate4" }.Select(verzija => new object[] { verzija });
