@@ -558,7 +558,7 @@ namespace ParkirajBa.Controllers
                     TotalTickets = totalTickets,
                     ActiveTickets = activeTickets,
                     TotalRevenue = totalRevenue,
-                    OccupancyPercent = parking.totalSpots > 0 ? Math.Min((double)activeTickets / (double)parking.totalSpots * 100, 100) : 0,
+                    OccupancyPercent = CalculateOccupancy(activeTickets, parking.totalSpots),
                     RevenueThisMonth = revenueThisMonth,
                     RevenueLastMonth = revenueLastMonth,
                     TrendPercent = CalculateTrend(revenueThisMonth, revenueLastMonth)
@@ -597,6 +597,14 @@ namespace ParkirajBa.Controllers
                 return null;
 
             return (double)((revenueThisMonth - revenueLastMonth) / revenueLastMonth * 100);
+        }
+        private static double CalculateOccupancy(int activeTickets, int? totalSpots)
+        {
+            int spots = totalSpots.GetValueOrDefault();
+            if (spots <= 0)
+                return 0;
+
+            return Math.Min((double)activeTickets / spots * 100, 100);
         }
         private static void BuildExcelHeader(IXLWorksheet ws, string title, string subtitle, int cols)
         {
