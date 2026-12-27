@@ -1,91 +1,40 @@
-﻿using ParkirajBa.Models;
-using ParkirajBa.Repositories;
+﻿using ParkirajBa.Controllers;
+using ParkirajBa.Models;
+using System.Net.Sockets;
 
-const int brojParkinga = 200;
-const int brojCijena = 2000;
-const decimal maksimalnaCijena = 20m;
+// Podaci za mjerenje: 200 parkinga i 20.000 karata, fiksni seed (ponovljivo)
+var rnd = new Random(42);
+var now = DateTime.Now;
 
-var generator = new Random(202602);
-var parkingi = GenerisiParkinge(generator, brojParkinga);
-var cijene = GenerisiCijene(generator, brojCijena, brojParkinga);
+var parkings = Enumerable.Range(1, 200)
+    .Select(i => new ParkingObject { ID = i, name = $"Parking {i}", address = "Test", totalSpots = rnd.Next(10, 200) })
+    .ToList();
 
-var repository = new ParkingRepository(null!, null!);
-
-Console.WriteLine("Benchmark rangiranja parkinga");
-Console.WriteLine($"Ulazni podaci: {parkingi.Count} parkinga, {cijene.Count} cijena");
-Console.WriteLine($"Maksimalna cijena: {maksimalnaCijena:F2}");
-Console.WriteLine();
-Console.WriteLine($"{"Verzija",-28} {"Vrijeme",12} {"Alocirano",14}");
-Console.WriteLine(new string('-', 62));
-
-const int zagrijavanje = 3;
-const int iteracije = 10;
-const int serije = 5;
-
-Mjerenje.Ispisi(
-    "RangirajParkinge (baseline)",
-    () => repository.RangirajParkinge(parkingi, cijene, maksimalnaCijena),
-    zagrijavanje, iteracije, serije);
-
-Mjerenje.Ispisi(
-    "RangirajParkinge1",
-    () => repository.RangirajParkinge1(parkingi, cijene, maksimalnaCijena),
-    zagrijavanje, iteracije, serije);
-
-Mjerenje.Ispisi(
-    "RangirajParkinge2",
-    () => repository.RangirajParkinge2(parkingi, cijene, maksimalnaCijena),
-    zagrijavanje, iteracije, serije);
-
-Mjerenje.Ispisi(
-    "RangirajParkinge3",
-    () => repository.RangirajParkinge3(parkingi, cijene, maksimalnaCijena),
-    zagrijavanje, iteracije, serije);
-
-static List<ParkingObject> GenerisiParkinge(Random generator, int broj)
+var tickets = new List<Ticket>(20000);
+for (int i = 0; i < 20000; i++)
 {
-    var parkingi = new List<ParkingObject>(broj);
-
-    for (int i = 1; i <= broj; i++)
+    var issued = now.AddDays(rnd.Next(-90, 5)).AddMinutes(rnd.Next(0, 1440));
+    tickets.Add(new Ticket
     {
-        var ukupnoMjesta = generator.Next(40, 301);
-
-        parkingi.Add(new ParkingObject
-        {
-            ID = i,
-            name = $"Parking {i:000}",
-            address = $"Ulica {generator.Next(1, 120)}, Sarajevo",
-            latitude = 43.84 + generator.NextDouble() * 0.08,
-            longitude = 18.30 + generator.NextDouble() * 0.10,
-            totalSpots = ukupnoMjesta,
-            availableSpots = generator.Next(0, ukupnoMjesta + 1),
-            hasEVCharger = generator.Next(0, 4) == 0,
-            hasCameras = generator.Next(0, 5) != 0,
-            isDisabledAccessible = generator.Next(0, 3) != 0,
-            isUnderground = generator.Next(0, 2) == 0,
-            isApproved = true
-        });
-    }
-
-    return parkingi;
+        ParkingObjectId = rnd.Next(1, 201),
+        Price = rnd.Next(1, 100),
+        IssuedAt = issued,
+        ExpiresAt = rnd.Next(3) == 0 ? null : issued.AddHours(rnd.Next(1, 24 * 40)),
+        IsPaid = rnd.Next(5) != 0,
+        IsCancelled = rnd.Next(7) == 0
+    });
 }
 
-static List<Pricing> GenerisiCijene(Random generator, int broj, int brojParkinga)
-{
-    var cijene = new List<Pricing>(broj);
+// ReportController se pravi s null za bazu i UserManager, jer ih BuildParkingStatsAsync ne koristi
+var controller = new ReportController(null!, null!, new FakeParkingRepository(tickets));
 
-    for (int i = 1; i <= broj; i++)
-    {
-        cijene.Add(new Pricing
-        {
-            ID = i,
-            ParkingObjectID = ((i - 1) % brojParkinga) + 1,
-            pricingType = (PricingType)((i - 1) % 5),
-            price = 2m + generator.Next(0, 1801) / 100m,
-            validFrom = DateTime.UtcNow.Date,
-            validTo = DateTime.UtcNow.Date.AddYears(1)
-        });
-    }
+Console.WriteLine("Mjerenje: Release mod, bez debuggera. 200 parkinga, 20000 karata.");
+Console.WriteLine("Zagrijavanje 100, serija 7, po 1000 iteracija, medijan serija.\n");
 
-    return cijene;
-}
+Mjerenje.Ispisi("0. Baseline", () => controller.BuildParkingStatsAsync(parkings).GetAwaiter().GetResult());
+Mjerenje.Ispisi("1. Bez ToList", () => controller.BuildParkingStats1(parkings).GetAwaiter().GetResult());
+Mjerenje.Ispisi("2. Rjecnik", () => controller.BuildParkingStats2(parkings).GetAwaiter().GetResult());
+Mjerenje.Ispisi("3. Granice mjeseci", () => controller.BuildParkingStats3(parkings).GetAwaiter().GetResult());
+﻿
+
+MjerenjeTarik.Pokreni();
