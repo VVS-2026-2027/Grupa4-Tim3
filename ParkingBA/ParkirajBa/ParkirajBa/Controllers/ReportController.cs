@@ -518,6 +518,7 @@ namespace ParkirajBa.Controllers
         // Tuning 3: granice mjeseci se računaju jednom, a karta se poredi s tim granicama
         internal async Task<List<ParkingStatViewModel>> BuildParkingStats3(List<ParkingObject> parkings)
         {
+
             var tickets = await _parkingRepository.GetTicketsByParkingIdsAsync(parkings.Select(p => p.ID).ToList());
             var now = DateTime.Now;
             var result = new List<ParkingStatViewModel>();
@@ -567,6 +568,8 @@ namespace ParkirajBa.Controllers
 
             return result;
         }
+        private const int PercentMultiplier = 100;
+        private const double MaxOccupancyPercent = 100;
         private static Dictionary<int, List<Ticket>> GroupTicketsByParking(List<Ticket> tickets)
         {
             var ticketsByParking = new Dictionary<int, List<Ticket>>();
@@ -591,12 +594,13 @@ namespace ParkirajBa.Controllers
             ticket.IssuedAt <= now && (!ticket.ExpiresAt.HasValue || ticket.ExpiresAt >= now);
 
         // Trend se ne računa ako je prošli mjesec 0 (dijeljenje nulom)
+      
         private static double? CalculateTrend(decimal revenueThisMonth, decimal revenueLastMonth)
         {
             if (revenueLastMonth <= 0)
                 return null;
 
-            return (double)((revenueThisMonth - revenueLastMonth) / revenueLastMonth * 100);
+            return (double)((revenueThisMonth - revenueLastMonth) / revenueLastMonth * PercentMultiplier);
         }
         private static double CalculateOccupancy(int activeTickets, int? totalSpots)
         {
@@ -604,7 +608,7 @@ namespace ParkirajBa.Controllers
             if (spots <= 0)
                 return 0;
 
-            return Math.Min((double)activeTickets / spots * 100, 100);
+            return Math.Min((double)activeTickets / spots * PercentMultiplier, MaxOccupancyPercent);
         }
         private static void BuildExcelHeader(IXLWorksheet ws, string title, string subtitle, int cols)
         {
