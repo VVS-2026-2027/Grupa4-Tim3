@@ -521,48 +521,55 @@ namespace ParkirajBa.Controllers
             var tickets = await _parkingRepository.GetTicketsByParkingIdsAsync(parkings.Select(p => p.ID).ToList());
             var now = DateTime.Now;
             var months = MonthBoundaries.For(now);
-            var result = new List<ParkingStatViewModel>();
-
             var ticketsByParking = GroupTicketsByParking(tickets);
+            var result = new List<ParkingStatViewModel>(parkings.Count);
 
             foreach (var parking in parkings)
             {
                 var parkingTickets = ticketsByParking.TryGetValue(parking.ID, out var found) ? found : NoTickets;
-
-                int totalTickets = 0, activeTickets = 0;
-                decimal totalRevenue = 0, revenueThisMonth = 0, revenueLastMonth = 0;
-
-                foreach (var ticket in parkingTickets)
-                {
-                    if (!IsCountable(ticket))
-                        continue;
-
-                    totalTickets++;
-                    totalRevenue += ticket.Price;
-
-                    if (IsActive(ticket, now))
-                        activeTickets++;
-
-                    if (months.IsThisMonth(ticket.IssuedAt))
-                        revenueThisMonth += ticket.Price;
-                    else if (months.IsLastMonth(ticket.IssuedAt))
-                        revenueLastMonth += ticket.Price;
-                }
-
-                result.Add(new ParkingStatViewModel
-                {
-                    Parking = parking,
-                    TotalTickets = totalTickets,
-                    ActiveTickets = activeTickets,
-                    TotalRevenue = totalRevenue,
-                    OccupancyPercent = CalculateOccupancy(activeTickets, parking.totalSpots),
-                    RevenueThisMonth = revenueThisMonth,
-                    RevenueLastMonth = revenueLastMonth,
-                    TrendPercent = CalculateTrend(revenueThisMonth, revenueLastMonth)
-                });
+                result.Add(BuildStat(parking, parkingTickets, now, months));
             }
 
             return result;
+        }
+
+        private static ParkingStatViewModel BuildStat(
+            ParkingObject parking,
+            List<Ticket> parkingTickets,
+            DateTime now,
+            MonthBoundaries months)
+        {
+            int totalTickets = 0, activeTickets = 0;
+            decimal totalRevenue = 0, revenueThisMonth = 0, revenueLastMonth = 0;
+
+            foreach (var ticket in parkingTickets)
+            {
+                if (!IsCountable(ticket))
+                    continue;
+
+                totalTickets++;
+                totalRevenue += ticket.Price;
+
+                if (IsActive(ticket, now))
+                    activeTickets++;
+
+                if (months.IsThisMonth(ticket.IssuedAt))
+                    revenueThisMonth += ticket.Price;
+                else if (months.IsLastMonth(ticket.IssuedAt))
+                    revenueLastMonth += ticket.Price;
+            }
+
+            return new ParkingStatViewModel
+            {
+                Parking = parking,
+                TotalTickets = totalTickets,
+                ActiveTickets = activeTickets,
+                TotalRevenue = totalRevenue,
+                OccupancyPercent = CalculateOccupancy(activeTickets, parking.totalSpots),
+                RevenueThisMonth = revenueThisMonth,
+                RevenueLastMonth = revenueLastMonth,
+                TrendPercent = CalculateTrend(revenueThisMonth, revenueLastMonth)
+            };
         }
         private const int PercentMultiplier = 100;
         private const double MaxOccupancyPercent = 100;
