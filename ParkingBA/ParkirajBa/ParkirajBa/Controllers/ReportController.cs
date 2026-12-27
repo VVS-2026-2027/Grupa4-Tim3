@@ -537,14 +537,13 @@ namespace ParkirajBa.Controllers
 
                 foreach (var ticket in parkingTickets)
                 {
-                    // Otkazane i neplaćene karte se preskaču
-                    if (ticket.IsCancelled || !ticket.IsPaid)
+                    if (!IsCountable(ticket))
                         continue;
 
                     totalTickets++;
                     totalRevenue += ticket.Price;
 
-                    if (ticket.IssuedAt <= now && (!ticket.ExpiresAt.HasValue || ticket.ExpiresAt >= now))
+                    if (IsActive(ticket, now))
                         activeTickets++;
 
                     if (ticket.IssuedAt >= thisMonthStart && ticket.IssuedAt < nextMonthStart)
@@ -588,6 +587,13 @@ namespace ParkirajBa.Controllers
 
             return ticketsByParking;
         }
+
+        // Otkazane i neplaćene karte se ne računaju
+        private static bool IsCountable(Ticket ticket) =>
+            !ticket.IsCancelled && ticket.IsPaid;
+
+        private static bool IsActive(Ticket ticket, DateTime now) =>
+            ticket.IssuedAt <= now && (!ticket.ExpiresAt.HasValue || ticket.ExpiresAt >= now);
         private static void BuildExcelHeader(IXLWorksheet ws, string title, string subtitle, int cols)
         {
             ws.Range(1, 1, 1, cols).Merge();
