@@ -518,14 +518,10 @@ namespace ParkirajBa.Controllers
         // Tuning 3: granice mjeseci se računaju jednom, a karta se poredi s tim granicama
         internal async Task<List<ParkingStatViewModel>> BuildParkingStats3(List<ParkingObject> parkings)
         {
-
             var tickets = await _parkingRepository.GetTicketsByParkingIdsAsync(parkings.Select(p => p.ID).ToList());
             var now = DateTime.Now;
+            var months = MonthBoundaries.For(now);
             var result = new List<ParkingStatViewModel>();
-
-            var thisMonthStart = new DateTime(now.Year, now.Month, 1);
-            var nextMonthStart = thisMonthStart.AddMonths(1);
-            var lastMonthStart = thisMonthStart.AddMonths(-1);
 
             var ticketsByParking = GroupTicketsByParking(tickets);
 
@@ -547,9 +543,9 @@ namespace ParkirajBa.Controllers
                     if (IsActive(ticket, now))
                         activeTickets++;
 
-                    if (ticket.IssuedAt >= thisMonthStart && ticket.IssuedAt < nextMonthStart)
+                    if (months.IsThisMonth(ticket.IssuedAt))
                         revenueThisMonth += ticket.Price;
-                    else if (ticket.IssuedAt >= lastMonthStart && ticket.IssuedAt < thisMonthStart)
+                    else if (months.IsLastMonth(ticket.IssuedAt))
                         revenueLastMonth += ticket.Price;
                 }
 
@@ -609,6 +605,18 @@ namespace ParkirajBa.Controllers
                 return 0;
 
             return Math.Min((double)activeTickets / spots * PercentMultiplier, MaxOccupancyPercent);
+        }
+        private readonly record struct MonthBoundaries(DateTime ThisMonthStart, DateTime NextMonthStart, DateTime LastMonthStart)
+        {
+            public static MonthBoundaries For(DateTime now)
+            {
+                var thisMonthStart = new DateTime(now.Year, now.Month, 1);
+                return new MonthBoundaries(thisMonthStart, thisMonthStart.AddMonths(1), thisMonthStart.AddMonths(-1));
+            }
+
+            public bool IsThisMonth(DateTime date) => date >= ThisMonthStart && date < NextMonthStart;
+
+            public bool IsLastMonth(DateTime date) => date >= LastMonthStart && date < ThisMonthStart;
         }
         private static void BuildExcelHeader(IXLWorksheet ws, string title, string subtitle, int cols)
         {
