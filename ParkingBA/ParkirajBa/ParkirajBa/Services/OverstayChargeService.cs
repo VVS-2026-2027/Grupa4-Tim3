@@ -60,6 +60,122 @@ public class OverstayChargeService : BackgroundService
         }
     }
 
+    private async Task<List<Pricing>> GetPricingsByParking(int id, ApplicationDbContext db)
+    {
+        List<Pricing> parkingPricings;
+
+        if (!CachedPricingsByParking.TryGetValue(id, out parkingPricings))
+        {
+            parkingPricings = await db.Pricing //8
+            .Where(p =>
+                p.ParkingObjectID == id &&
+                p.pricingType == PricingType.Hourly)
+            .OrderByDescending(p => p.validFrom)
+            .ToListAsync();
+
+            CachedPricingsByParking[id] = parkingPricings;
+        }
+
+        return parkingPricings;
+    }
+
+    internal class OvertimeHour //[2] Related data items that are used together are not organized into classes
+    {
+        public TimeSpan Time { get; }
+        public decimal? Price { get; set; }   
+
+        public OvertimeHour(TimeSpan time) { Time = time; }
+    }
+
+    private static bool IsInPeriod(TimeSpan hour, TimeSpan start, TimeSpan end) //[8] Move a complex boolean expression into a well-named boolean function
+    {
+        if (start < end)
+            return hour >= start && hour < end;
+
+        return hour >= start || hour < end;  
+    }
+
+    private int ApplyPrice(Pricing price, List<OvertimeHour> hours, TimeSpan start, TimeSpan end)
+    {
+        int foundHourPrices = 0; // [3] More sensible naming
+
+        foreach (OvertimeHour hour in hours)
+        {
+            if (hour.Price != null)
+            {
+                foundHourPrices++;
+                continue;
+            }
+
+            if (IsInPeriod(hour.Time, start, end))
+            {
+                hour.Price = price.price;
+                foundHourPrices++;
+            }
+        }
+
+        return foundHourPrices;
+    }
+
+    private const decimal FreeHourPrice = 0m; //[7] Eliminating magic constants
+    private const decimal NotChargeable = -1m;   //[7]
+
+    private static decimal SumPrices(List<OvertimeHour> hours, decimal? allDayPrice) //[6]
+    {
+        decimal total = 0m;
+
+        foreach (OvertimeHour hour in hours)
+            total += hour.Price ?? allDayPrice ?? FreeHourPrice;
+
+        return total;
+    }
+
+    internal async Task<decimal> DetermineChargeRefactored(Ticket ticket, ApplicationDbContext db, DateTime? currentTime = null)
+    {
+        DateTime now = currentTime ?? DateTime.Now;
+
+        TimeSpan overtime = now - ticket.ExpiresAt!.Value;
+        int overtimeHours = (int)Math.Ceiling(overtime.TotalHours);
+
+        if (overtimeHours <= 0 || ticket.ExitedParking)
+            return NotChargeable;
+
+        List<Pricing>? parkingPricings = await GetPricingsByParking(ticket.ParkingObjectId, db);
+        //[1] moving query into a separate method
+
+        decimal? allDayPrice = null;
+
+        List<OvertimeHour> hours = new List<OvertimeHour>(); //[2]
+        for (int i = 0; i < overtimeHours; i++)
+        {
+            TimeSpan timeOfDay = ticket.ExpiresAt.Value.AddHours(i).TimeOfDay; //[5] Introduce an intermediate variable
+            hours.Add(new OvertimeHour(timeOfDay));
+        }
+
+        foreach (Pricing price in parkingPricings)
+        {
+            if (price.validFrom == null || price.validTo == null)
+            {
+                if (allDayPrice == null)
+                    allDayPrice = price.price;
+                continue;
+            }
+
+            TimeSpan start = price.validFrom.Value.TimeOfDay;
+            TimeSpan end = price.validTo.Value.TimeOfDay;
+
+            int foundHourPrices = ApplyPrice(price, hours, start, end); //[6] Extract a routine
+
+            if (foundHourPrices == overtimeHours)
+                break;
+        }
+
+        //[4] Saving the pricing for the ticket back into the database is moved back into
+        //CalculateAdditionalCharge because it does not belong here
+
+        return SumPrices(hours,allDayPrice); //[6]
+    }
+
     internal async Task<decimal> DetermineCharge3(Ticket ticket, ApplicationDbContext db, DateTime? currentTime = null)
     {
         DateTime now = currentTime ?? DateTime.Now; //1,2,3
@@ -104,7 +220,7 @@ public class OverstayChargeService : BackgroundService
             TimeSpan start = price.validFrom.Value.TimeOfDay; //13
             TimeSpan end = price.validTo.Value.TimeOfDay;
 
-            int nonNullVals = 0 ;
+            int nonNullVals = 0;
 
             for (int i = 0; i < overtimeHours; i++) //14
             {
@@ -360,13 +476,24 @@ public class OverstayChargeService : BackgroundService
     }
 
     internal async Task CalculateAdditionalCharge(
-        Ticket ticket,
-        ApplicationDbContext db,
-        IEmailSender emailSender)
+    Ticket ticket,
+    ApplicationDbContext db,
+    IEmailSender emailSender)
     {
-        decimal additionalPrice = await DetermineCharge(ticket, db, DateTime.Now);
+        decimal additionalPrice = await DetermineChargeRefactored(ticket, db, DateTime.Now);
 
-        if (additionalPrice <= 0) return;
+        if (additionalPrice < 0) return;
+
+        if (ticket.AdditionalCharge != additionalPrice && !ticket.AdditionalChargePaid)
+        {
+            ticket.AdditionalCharge = additionalPrice;
+            ticket.AdditionalChargePaid = false;
+            ticket.QrCodeActive = false;
+        }
+
+        await db.SaveChangesAsync();
+
+        if (additionalPrice == 0) return;
 
         if (!ticket.OverstayEmailSent)
         {
